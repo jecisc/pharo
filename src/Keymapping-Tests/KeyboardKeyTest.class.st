@@ -4,9 +4,8 @@ A KeyboardKeyTest is a test class for testing the behavior of KeyboardKey
 Class {
 	#name : 'KeyboardKeyTest',
 	#superclass : 'TestCase',
-	#category : 'System-Platforms-Tests-Utilities',
-	#package : 'System-Platforms-Tests',
-	#tag : 'Utilities'
+	#category : 'Keymapping-Tests',
+	#package : 'Keymapping-Tests'
 }
 
 { #category : 'tests' }
