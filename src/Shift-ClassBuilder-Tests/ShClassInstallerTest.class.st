@@ -684,7 +684,7 @@ ShClassInstallerTest >> testRemovingSlotKeepsTheValuesOfTheOthers [
 ]
 
 { #category : 'tests' }
-ShClassInstallerTest >> testShrinkingAnInstanceInvalidatesBlockClosures [
+ShClassInstallerTest >> testShrinkingAnInstanceKeepsItsBlocks [
 
 	| clas inst block |
 
@@ -694,7 +694,7 @@ ShClassInstallerTest >> testShrinkingAnInstanceInvalidatesBlockClosures [
 		b := x'.
 
 	clas compile: 'block
-		^ [ :x | b class ]'.
+		^ [ b ]'.
 
 	inst := clas new.
 	inst b: 'hi'.
@@ -704,7 +704,7 @@ ShClassInstallerTest >> testShrinkingAnInstanceInvalidatesBlockClosures [
 	"Shrink the class"
 	clas := self newClass: #Foo slots:  { #b. }.
 
-	self should: [ block value ] raise: Error
+	self assert: block value equals: 'hi'
 ]
 
 { #category : 'tests' }

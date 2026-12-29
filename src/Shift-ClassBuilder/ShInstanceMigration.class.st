@@ -99,6 +99,13 @@ ShInstanceMigration >> keepsIndexedFields [
 	^ oldClass isVariable and: [ newClass isVariable ]
 ]
 
+{ #category : 'committing' }
+ShInstanceMigration >> movedFieldIndexes [
+	"The fields of the old instances whose slot is not the same in the new class. Called before the become, while the old class is there"
+
+	^ ShMethodRecompilationPolicy movedFieldIndexesFrom: oldClass to: newClass
+]
+
 { #category : 'accessing' }
 ShInstanceMigration >> newClass [
 
@@ -175,10 +182,4 @@ ShInstanceMigration >> runsSlotCode [
 	"Answer whether the copies get values through the code of slots: a slot that is new or whose definition changed, or a virtual one"
 
 	^ slotMigration runsSlotCode
-]
-
-{ #category : 'testing' }
-ShInstanceMigration >> shrinks [
-
-	^ oldClass instSize > newClass instSize
 ]

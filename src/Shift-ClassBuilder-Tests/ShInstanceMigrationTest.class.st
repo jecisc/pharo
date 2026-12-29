@@ -1,5 +1,5 @@
 "
-I check how a modification of a hierarchy migrates the existing instances: only the classes whose instances change shape migrate them, and no value is lost.
+I check how a modification of a hierarchy migrates the existing instances: only the classes whose instances change shape migrate them, no value is lost, and the blocks created on them still run.
 "
 Class {
 	#name : 'ShInstanceMigrationTest',
@@ -8,6 +8,184 @@ Class {
 	#package : 'Shift-ClassBuilder-Tests',
 	#tag : 'Installer'
 }
+
+{ #category : 'helpers' }
+ShInstanceMigrationTest >> compile: aString withoutSourceIn: aClass [
+
+	| method |
+	classFactory silentlyCompile: aString in: aClass.
+	method := aClass >> aString substrings first asSymbol.
+	method
+		clearSourcePointer;
+		removeProperty: #source.
+	self deny: method hasSourceCode
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlockOfAFormerSuperclassSignalsAnError [
+	"The field that it reads is the one of another slot in the new superclass"
+
+	| other instance block |
+	self buildHierarchy.
+	other := classFactory make: [ :builder | builder slots: #( x ) ].
+	classFactory silentlyCompile: 'blockReadingA ^ [ a ]' in: root.
+	instance := subclassA new.
+	block := instance perform: #blockReadingA.
+
+	self redefine: subclassA with: [ :builder | builder superclass: other ].
+
+	self
+		should: [ block value ]
+		raise: Error
+		whoseDescriptionIncludes: 'Receiver is invalid'
+		description: 'the block must not read the slot x'
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlockOfAMethodReplacedSinceItsCreationSignalsAnError [
+	"The new class does not have the method of the block, whose code would read the field of another slot. Two methods without source are not known to be the same"
+
+	| blocks |
+	self buildHierarchy.
+	classFactory silentlyCompile: 'blockReadingC ^ [ c ]' in: subclassA.
+	self compile: 'blockWithoutSource ^ [ c ]' withoutSourceIn: subclassA.
+	blocks := #( blockReadingC blockWithoutSource ) collect: [ :selector | subclassA new perform: selector ].
+	classFactory silentlyCompile: 'blockReadingC ^ [ c + 1 ]' in: subclassA.
+	self compile: 'blockWithoutSource ^ [ self yourself ]' withoutSourceIn: subclassA.
+
+	self redefine: root slots: #( z a b ).
+
+	blocks do: [ :block |
+		self
+			should: [ block value ]
+			raise: Error
+			whoseDescriptionIncludes: 'Receiver is invalid'
+			description: 'the old code of a block must not read a field that moved' ]
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlockOfASuperclassThatReadsASpecialSlotKeepsItsCode [
+	"Only the subclass is rebuilt: the slots of its superclass do not move, whatever their kind"
+
+	| instance block compiledBlock |
+	self buildHierarchyWithRootSlots: { (#a => WeakSlot) } subclassASlots: #( c ).
+	classFactory silentlyCompile: 'blockReadingA ^ [ a ]' in: root.
+	instance := subclassA new.
+	(root slotNamed: #a) write: self to: instance.
+	block := instance perform: #blockReadingA.
+	compiledBlock := block compiledBlock.
+
+	self redefine: subclassA slots: #( c d ).
+
+	self assert: block receiver identicalTo: instance.
+	self assert: block compiledBlock identicalTo: compiledBlock.
+	self assert: block value identicalTo: self
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlockThatAccessesNoMovedSlotKeepsItsCode [
+	"The become forwards the receiver of the block, and the virtual machine loops when a block reads a slot of a forwarded receiver: the block gets the new instance"
+
+	| instance blockReadingA compiledBlock |
+	self buildHierarchy.
+	classFactory silentlyCompile: 'blockReadingA ^ [ a ]' in: root.
+	instance := subclassA new.
+	instance instVarNamed: #a put: 1.
+	blockReadingA := instance perform: #blockReadingA.
+	compiledBlock := blockReadingA compiledBlock.
+
+	self redefine: root slots: #( a b z ).
+
+	self assert: blockReadingA receiver identicalTo: instance.
+	self assert: blockReadingA compiledBlock identicalTo: compiledBlock.
+	self assert: blockReadingA value equals: 1
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlocksAccessTheSlotsWhereTheyMove [
+
+	| instance blockWriting blockAdding nestedBlock |
+	self buildHierarchy.
+	classFactory silentlyCompile: 'blockWriting ^ [ :value | c := value ]' in: subclassA.
+	classFactory silentlyCompile: 'blockAdding: x | y | y := 10. ^ [ :z | c + x + y + z ]' in: subclassA.
+	classFactory silentlyCompile: 'nestedBlocks ^ [ [ c ] ]' in: subclassA.
+	instance := subclassA new.
+	blockWriting := instance perform: #blockWriting.
+	blockAdding := instance perform: #blockAdding: with: 100.
+	nestedBlock := (instance perform: #nestedBlocks) value.
+
+	self redefine: root slots: #( z a b ).
+	blockWriting value: 1000.
+
+	self assert: (#( z a b c ) collect: [ :name | instance instVarNamed: name ]) equals: #( nil nil nil 1000 ).
+	self assert: (blockAdding value: 1) equals: 1111.
+	self assert: nestedBlock value equals: 1000
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlocksOfAClassAccessItsClassSideSlots [
+
+	| blockReadingCounter |
+	self buildHierarchy.
+	self redefine: root with: [ :builder | builder classSlots: #( counter ) ].
+	root instVarNamed: #counter put: 3.
+	classFactory silentlyCompile: 'blockReadingCounter ^ [ counter ]' in: root class.
+	blockReadingCounter := root perform: #blockReadingCounter.
+
+	self redefine: root with: [ :builder | builder classSlots: #( first counter ) ].
+	self assert: blockReadingCounter value equals: 3.
+
+	self redefine: root slots: #( a b z ).
+	self assert: blockReadingCounter receiver identicalTo: root.
+	self assert: blockReadingCounter value equals: 3
+]
+
+{ #category : 'tests - blocks' }
+ShInstanceMigrationTest >> testBlocksOfAProxyDependOnItsRealClass [
+	"A proxy answers the class of the object that it stands for"
+
+	| proxyClass target proxy block |
+	self buildHierarchy.
+	proxyClass := classFactory make: [ :builder | builder slots: #( target ) ].
+	#( 'target: anObject target := anObject' 'class ^ target class' 'block ^ [ target ]' ) do: [ :source | classFactory silentlyCompile: source in: proxyClass ].
+	target := subclassA new.
+	proxy := proxyClass new.
+	proxy perform: #target: with: target.
+	block := proxy perform: #block.
+
+	self redefine: root slots: #( z a b ).
+	self assert: block receiver identicalTo: proxy.
+	self assert: block value identicalTo: target.
+
+	self redefine: proxyClass slots: #( z target ).
+	self assert: block receiver identicalTo: proxy.
+	self assert: block value identicalTo: target
+]
+
+{ #category : 'tests' }
+ShInstanceMigrationTest >> testInstallerCreatesNoInstanceOfTheClassesItUsesDuringTheReplacement [
+	"It can modify a class that it uses, such as WriteStream: an instance created once the instances are collected would keep its fields. The many classes make it scan all the objects"
+
+	| installer modification instance blockReadingC |
+	self buildHierarchy.
+	self createInstancesOfEachClass.
+	10 timesRepeat: [ (classFactory make: [ :builder | builder superclass: subclassA ]) new ].
+	classFactory silentlyCompile: 'blockReadingC ^ [ c ]' in: subclassA.
+	instance := subclassA new.
+	blockReadingC := instance perform: #blockReadingC.
+	installer := ShiftClassInstaller new.
+	installer fillFor: root.
+	installer builder
+		slots: #( z a b );
+		prepareToBuild.
+	modification := ShCreationRecordingModification installer: installer.
+
+	modification apply.
+
+	self assertEmpty: modification createdInstances.
+	self assert: blockReadingC receiver identicalTo: instance.
+	self assert: (root hasSlotNamed: #z)
+]
 
 { #category : 'tests' }
 ShInstanceMigrationTest >> testInstancesThatAnswerAnotherClassKeepTheirValues [

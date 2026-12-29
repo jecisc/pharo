@@ -284,6 +284,14 @@ ShClassChange >> layoutOf: aBehavior differsFrom: anotherBehavior [
 	^ false
 ]
 
+{ #category : 'committing' }
+ShClassChange >> movedClassSideFieldIndexes [
+	"The fields of the old class whose slot is not the same in the new metaclass. Called before the become, while the old class is there"
+
+	classSideShapeChanged ifFalse: [ ^ #(  ) ].
+	^ ShMethodRecompilationPolicy movedFieldIndexesFrom: oldMetaclass to: self newMetaclass
+]
+
 { #category : 'private' }
 ShClassChange >> namesSeenBy: aClass [
 	"The names of the class variables and of the shared pools that the methods of aClass see, inherited ones included"

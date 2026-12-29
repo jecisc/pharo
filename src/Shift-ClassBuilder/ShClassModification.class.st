@@ -15,6 +15,7 @@ A class whose definition changes only its package, tag or comment is not rebuilt
 - The code of the slots runs in the process of the caller, out of the critical section: it can wait, signal an exception to the caller, or be debugged. Meanwhile, instances are created or change. The critical section gives them their copy first, on behalf of the process of the caller. When this code signals an exception, or when a class changed, the attempt stops before it replaced anything, and the commit starts again. The copies that are up to date stay. After a few attempts it gives up (`ShClassModificationInterruptedError`).
 - The builder enhancers update what refers to the classes in the critical section too: nothing can terminate the modification between the become and them. The handlers of the caller are in another process: a notification runs its default action, any other exception, a warning included, stops the builder enhancer and is one of the errors signalled at the end.
 - A failure after the become, of a builder enhancer or of a subscriber for example, does not stop the next steps: once all are done, a `ShClassModificationFinishError` holds the errors, each with a copy of its stack.
+- A block created on an old instance or class runs the old code. The commit gives it the new object as receiver: the become leaves its receiver forwarded, and the virtual machine loops when such a block reads a field. When the block accesses a field whose slot moved, it would access another slot: it runs instead the block at the same place in the new version of its method, compiled from the same source, or signals an error when there is none.
 - Every subclass of a rebuilt class is rebuilt, even when nothing changes for it but its superclass: the copied methods make it cheap, and its instances migrate only when their shape changes.
 
 ## Invariants and Assumptions
@@ -29,7 +30,7 @@ A class whose definition changes only its package, tag or comment is not rebuilt
 - The superclasses of the metaclasses (`Object`, `Behavior`, `ClassDescription` and `Class`) cannot be modified: the plan refuses them.
 - The pick up of an undeclared variable by a new class variable (`Class>>#basicDeclareClassVariable:`) happens in the plan: when the modification fails later, the undeclared variable stays bound to the class variable of the class not installed.
 - The anonymous subclasses of a class, which their superclass does not know, are not rebuilt.
-- A method or a block that is running on an old instance or class, in any process, the one of the modification included, goes on with its old code: it accesses the fields of the old layout, which can be other slots, or past the end of the object when the instances shrink.
+- A method or a block that is running on an old instance or class, in any process, the one of the modification included, goes on with its old code: it accesses the fields of the old layout, which can be other slots, or past the end of the object when the instances shrink. The blocks that it creates after the commit have this old code too: only the blocks that exist at the commit are corrected.
 
 ## Variables
 
@@ -78,15 +79,32 @@ ShClassModification >> apply [
 ]
 
 { #category : 'committing' }
-ShClassModification >> blocksOfShrinkingInstances [
-	"The blocks created on instances that shrink run the code of the old class: they would read fields that are gone"
+ShClassModification >> blocksOnOldObjects [
+	"Before the become. Answer the blocks whose receiver is replaced: an instance that migrates, an old class or its metaclass. The become leaves the receiver of such a block forwarded, and the virtual machine loops when the block reads a field of a forwarded receiver. A clean block has no receiver: it is not a FullBlockClosure.
+	The class of a receiver tells whether it is replaced, so that no collection of all the instances is needed: an old class is the instance of its old metaclass. The loop creates no block for each block it visits: they would be visited by the next scans, garbage or not"
 
-	| shrinkingClasses blocks |
-	shrinkingClasses := self instanceMigrations select: [ :migration | migration shrinks ] thenCollect: [ :migration | migration oldClass ].
-	shrinkingClasses ifEmpty: [ ^ #(  ) ].
+	| replacedInstancesClasses metaclassClasses blocks |
+	replacedInstancesClasses := self instanceMigrations collect: [ :migration | migration oldClass ] as: IdentitySet.
+	replacedInstancesClasses addAll: (changes collect: [ :change | change oldMetaclass ]).
+	metaclassClasses := changes collect: [ :change | change oldMetaclass class ] as: IdentitySet.
 	blocks := OrderedCollection new.
-	FullBlockClosure allSubInstancesDo: [ :block | (shrinkingClasses includes: block receiver class) ifTrue: [ blocks add: block ] ].
+	FullBlockClosure allSubInstancesDo: [ :block |
+		| class |
+		class := self classOf: block receiver.
+		((replacedInstancesClasses includes: class) or: [ (metaclassClasses includes: class) and: [ replacedClasses includesKey: block receiver ] ]) ifTrue: [ blocks add: block ] ].
 	^ blocks
+]
+
+{ #category : 'committing' }
+ShClassModification >> blocksToRebind [
+	"Most blocks can be garbage, when a program created many on the instances for a while. Above some tens of thousands, a garbage collection costs less than giving them their new receiver"
+
+	| blocks |
+	blocks := self blocksOnOldObjects.
+	blocks size < 50000 ifTrue: [ ^ blocks ].
+	blocks := nil.
+	SmalltalkImage current garbageCollect.
+	^ self blocksOnOldObjects
 ]
 
 { #category : 'planning' }
@@ -133,6 +151,14 @@ ShClassModification >> changes [
 	"The change of each class that the modification rebuilds, a class after the classes it refers to"
 
 	^ changes
+]
+
+{ #category : 'private' }
+ShClassModification >> classOf: anObject [
+	"As Object>>#class, without a message to anObject, which can be a proxy"
+
+	<primitive: 111>
+	^ self primitiveFailed
 ]
 
 { #category : 'planning' }
@@ -188,6 +214,37 @@ ShClassModification >> commit [
 		(self critical: [ self replaceOldObjects ]) ifTrue: [ ^ self ].
 		self haveClassesChanged ifTrue: [ ^ self error: ('{1} changed during its modification' format: { self rootChange oldClass printString }) ] ].
 	ShClassModificationInterruptedError signalFor: self rootChange oldClass attempts: self maximumAttempts
+]
+
+{ #category : 'committing' }
+ShClassModification >> compiledBlockReplacing: aCompiledBlock forInstancesOf: aBehavior [
+	"A compiled block that accesses no field that moves stays. Another one would access other slots: answer its new version, which accesses the fields where they move, or a block that signals an error when there is none"
+
+	((self movedFieldIndexesOfInstancesOf: aBehavior) anySatisfy: [ :index | aCompiledBlock accessesField: index ]) ifFalse: [ ^ aCompiledBlock ].
+	(self isInheritedUnchanged: aCompiledBlock method by: aBehavior) ifTrue: [ ^ aCompiledBlock ].
+	^ (self newVersionOf: aCompiledBlock) ifNil: [ [ self error: 'Receiver is invalid. Original Block cannot be evaluated' ] compiledBlock ]
+]
+
+{ #category : 'committing' }
+ShClassModification >> compiledBlocksIn: aCompiledMethod [
+	"The compiled blocks of aCompiledMethod, the nested ones included, in the order of the method"
+
+	| compiledBlocks |
+	compiledBlocks := OrderedCollection new.
+	aCompiledMethod allBlocksDo: [ :compiledBlock | compiledBlocks add: compiledBlock ].
+	^ compiledBlocks
+]
+
+{ #category : 'committing' }
+ShClassModification >> compiledBlocksOf: blocks [
+	"Before the become. Answer the compiled block that each block runs once its receiver is replaced. It is the same for the blocks of one compiled block on the instances of one class"
+
+	| newCompiledBlocks |
+	newCompiledBlocks := IdentityDictionary new.
+	^ blocks collect: [ :block |
+		  | class |
+		  class := self classOf: block receiver.
+		  (newCompiledBlocks at: class ifAbsentPut: [ IdentityDictionary new ]) at: block compiledBlock ifAbsentPut: [ self compiledBlockReplacing: block compiledBlock forInstancesOf: class ] ]
 ]
 
 { #category : 'committing' }
@@ -296,12 +353,23 @@ ShClassModification >> instanceMigrations [
 ]
 
 { #category : 'committing' }
-ShClassModification >> invalidateBlocks: blocks [
-	"These blocks signal an error instead of running"
+ShClassModification >> is: aNewMethod compiledFromTheSourceOf: anOldMethod [
+	"A method compiled again from its source, or copied, keeps its source pointer, or its source when it has no pointer. The method of the old class may also have been replaced since a block was created: its source is not the one of the new method. Without source, nothing tells it. The methods are not decompiled: the commit runs in a critical section"
 
-	| errorBlock |
-	errorBlock := [ self error: 'Receiver is invalid. Original Block cannot be evaluated' ] compiledBlock.
-	blocks do: [ :block | block compiledBlock: errorBlock ]
+	| source |
+	anOldMethod hasSourcePointer ifTrue: [ ^ aNewMethod sourcePointer = anOldMethod sourcePointer ].
+	source := anOldMethod sourceCodeOrNil.
+	^ source isNotNil and: [ source = aNewMethod sourceCodeOrNil ]
+]
+
+{ #category : 'committing' }
+ShClassModification >> isInheritedUnchanged: aCompiledMethod by: aBehavior [
+	"Answer whether the new version of aBehavior still inherits aCompiledMethod from a class that the modification does not replace: the fields that this class knows do not move, the ones of its special slots included"
+
+	| methodClass |
+	methodClass := aCompiledMethod methodClass.
+	(replacedClasses includesKey: methodClass) ifTrue: [ ^ false ].
+	^ (replacedClasses at: aBehavior ifAbsent: [ aBehavior ]) includesBehavior: methodClass
 ]
 
 { #category : 'private' }
@@ -330,6 +398,16 @@ ShClassModification >> moveRootToItsNewSuperclass [
 	installer installSubclassInSuperclass: newRoot
 ]
 
+{ #category : 'committing' }
+ShClassModification >> movedFieldIndexesOfInstancesOf: aBehavior [
+	"Answer the fields whose slot is not the same once the objects of the class aBehavior are replaced: the instances that migrate, or the old class when aBehavior is its metaclass"
+
+	changes do: [ :change |
+		change oldMetaclass == aBehavior ifTrue: [ ^ change movedClassSideFieldIndexes ].
+		change oldClass == aBehavior ifTrue: [ ^ change instanceMigration ifNil: [ #(  ) ] ifNotNil: [ :migration | migration movedFieldIndexes ] ] ].
+	^ #(  )
+]
+
 { #category : 'applying' }
 ShClassModification >> needsToRebuild: anOldClass from: anOldDefinition [
 	"Answer whether the builder changes the class itself, not only its package, its tag or its comment"
@@ -337,6 +415,34 @@ ShClassModification >> needsToRebuild: anOldClass from: anOldDefinition [
 	| builder |
 	builder := self rootBuilder.
 	^ (builder superclass == anOldClass superclass and: [ builder metaclassClass == anOldClass class class and: [ builder definition hasSameStructureAs: anOldDefinition ] ]) not
+]
+
+{ #category : 'committing' }
+ShClassModification >> newReceiversOf: blocks among: receivers replacing: oldObjects by: newObjects [
+	"Answer the new receiver of each block. The dictionary receivers has all the keys already: it creates no association, see #replaceOldObjects"
+
+	| newReceivers |
+	receivers ifEmpty: [ ^ #(  ) ].
+	1 to: oldObjects size do: [ :index | (receivers includesKey: (oldObjects at: index)) ifTrue: [ receivers at: (oldObjects at: index) put: (newObjects at: index) ] ].
+	newReceivers := Array new: blocks size.
+	1 to: blocks size do: [ :index | newReceivers at: index put: (receivers at: (blocks at: index) receiver) ].
+	^ newReceivers
+]
+
+{ #category : 'committing' }
+ShClassModification >> newVersionOf: aCompiledBlock [
+	"Before the become. Answer the compiled block at the same place in the new version of the method of aCompiledBlock, when this method is compiled from the same source and the block has the same arguments and temporaries. Answer nil otherwise"
+
+	| oldMethod newMethod oldBlocks newBlocks newBlock |
+	oldMethod := aCompiledBlock method.
+	newMethod := (replacedClasses at: oldMethod methodClass ifAbsent: [ ^ nil ]) compiledMethodAt: oldMethod selector ifAbsent: [ ^ nil ].
+	(self is: newMethod compiledFromTheSourceOf: oldMethod) ifFalse: [ ^ nil ].
+	oldBlocks := self compiledBlocksIn: oldMethod.
+	newBlocks := self compiledBlocksIn: newMethod.
+	oldBlocks size = newBlocks size ifFalse: [ ^ nil ].
+	newBlock := newBlocks at: (oldBlocks identityIndexOf: aCompiledBlock).
+	(newBlock numArgs = aCompiledBlock numArgs and: [ newBlock numTemps = aCompiledBlock numTemps ]) ifFalse: [ ^ nil ].
+	^ newBlock
 ]
 
 { #category : 'private' }
@@ -398,6 +504,26 @@ ShClassModification >> protect: aBlock [
 ]
 
 { #category : 'committing' }
+ShClassModification >> rebind: blocks to: newReceivers toRun: compiledBlocks [
+	"After the become. Give each block the new object that replaces its receiver, and the compiled block it runs from now on"
+
+	1 to: blocks size do: [ :index |
+		(blocks at: index)
+			receiver: (newReceivers at: index);
+			compiledBlock: (compiledBlocks at: index) ]
+]
+
+{ #category : 'committing' }
+ShClassModification >> receiversOf: blocks [
+	"The receivers of blocks, as the keys of a dictionary that will associate them with the objects that replace them"
+
+	| receivers |
+	receivers := IdentityDictionary new.
+	blocks do: [ :block | receivers at: block receiver put: nil ].
+	^ receivers
+]
+
+{ #category : 'committing' }
 ShClassModification >> replace: oldObjects by: newObjects [
 	"The become. It needs objects that are not read-only: they get the flag back"
 
@@ -413,7 +539,7 @@ ShClassModification >> replaceOldObjects [
 	"In the critical section. Answer whether I replaced the old classes. If not, I changed nothing: a class changed, or the code of a slot must run in the process of the caller.
 	The instances that appeared or changed since #prepareValues get their copy here first, as a process could create some at each attempt. From the collection of the instances to the become, only this method runs, with primitives and with methods that create no other object than arrays, blocks and the copies: an old class can be one that the installer uses, WriteStream for example, and an instance created after the collection would keep the fields of the old class. So the become replaces every instance of the old classes"
 
-	| oldObjects newObjects collector invalidBlocks instances copies |
+	| oldObjects newObjects collector blocks compiledBlocks receivers newReceivers instances copies |
 	[ self prepareValues ] on: Exception do: [ :exception | ^ false ].
 	(self haveClassesChanged or: [ changes anySatisfy: [ :change | change hasClassSideValues not ] ]) ifTrue: [ ^ false ].
 	changes do: [ :change |
@@ -422,16 +548,23 @@ ShClassModification >> replaceOldObjects [
 	oldObjects := changes flatCollect: [ :change | change oldObjectsToReplace ] as: Array.
 	newObjects := changes flatCollect: [ :change | change newObjects ] as: Array.
 	collector := ShInstanceCollector on: self instanceMigrations.
-	invalidBlocks := self blocksOfShrinkingInstances.
+	blocks := self blocksToRebind.
+	compiledBlocks := self compiledBlocksOf: blocks.
+	receivers := self receiversOf: blocks.
 
 	instances := collector collectInstances.
 	copies := collector newVersionsOf: instances.
 	copies ifNil: [ ^ false ].
 	oldObjects := oldObjects , instances.
 	newObjects := newObjects , copies.
+	newReceivers := self
+		                newReceiversOf: blocks
+		                among: receivers
+		                replacing: oldObjects
+		                by: newObjects.
 	self replace: oldObjects by: newObjects.
 
-	self invalidateBlocks: invalidBlocks.
+	self rebind: blocks to: newReceivers toRun: compiledBlocks.
 	self completeReplacement.
 	^ true
 ]
