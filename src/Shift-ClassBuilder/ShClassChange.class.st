@@ -26,6 +26,7 @@ The commit forwards the old class and metaclass to the new ones: after it, `#old
 - **classSideMigration** (`ShSlotMigration`): gives the new class the values of the class-side slots.
 - **stateAtPlan** (`OrderedCollection`): what another modification of the old class would change, recorded at the plan and checked at the commit.
 - **convertedClassSideValues** (`Array`): the values of the class-side slots and of the class variables that their code converted, before it ran, to know whether they changed since. nil until this code ran.
+- **undeclaredVariableNames** (`IdentityDictionary` of `CompiledMethod` to `Array` of `Symbol`): each method compiled again that uses variables undeclared now, with their names, announced at the end.
 "
 Class {
 	#name : 'ShClassChange',
@@ -45,7 +46,8 @@ Class {
 		'instanceMigration',
 		'stateAtPlan',
 		'classSideMigration',
-		'convertedClassSideValues'
+		'convertedClassSideValues',
+		'undeclaredVariableNames'
 	],
 	#category : 'Shift-ClassBuilder-Installer',
 	#package : 'Shift-ClassBuilder',
@@ -117,6 +119,16 @@ ShClassChange >> classVariablePairs [
 	| newClass |
 	newClass := self newClass.
 	^ oldClass classVariables select: [ :variable | newClass hasClassVarNamed: variable key ] thenCollect: [ :variable | variable -> (newClass classVariableNamed: variable key) ]
+]
+
+{ #category : 'private' }
+ShClassChange >> collectUndeclaredVariableNamesOf: aDictionary [
+	"aDictionary maps the methods that are compiled again to the new ones. The names that a new method uses and that are undeclared now, and were not before, are announced"
+
+	aDictionary keysAndValuesDo: [ :oldMethod :newMethod |
+		| names |
+		names := (self undeclaredVariableNamesOf: newMethod) copyWithoutAll: (self undeclaredVariableNamesOf: oldMethod).
+		names ifNotEmpty: [ undeclaredVariableNames at: newMethod put: names asArray sorted ] ]
 ]
 
 { #category : 'comparing' }
@@ -224,7 +236,8 @@ ShClassChange >> initialize [
 	classSideShapeChanged := false.
 	instanceSideChanged := false.
 	classSideChanged := false.
-	definitionChanged := false
+	definitionChanged := false.
+	undeclaredVariableNames := IdentityDictionary new
 ]
 
 { #category : 'accessing' }
@@ -375,4 +388,23 @@ ShClassChange >> slots: aCollection haveSameDefinitionAs: anotherCollection [
 	aCollection size = anotherCollection size ifFalse: [ ^ false ].
 	aCollection with: anotherCollection do: [ :slot :otherSlot | (slot hasSameDefinitionAs: otherSlot) ifFalse: [ ^ false ] ].
 	^ true
+]
+
+{ #category : 'accessing' }
+ShClassChange >> undeclaredVariableNames [
+	"Each method compiled again that uses variables undeclared now, with their names"
+
+	^ undeclaredVariableNames
+]
+
+{ #category : 'private' }
+ShClassChange >> undeclaredVariableNamesOf: aCompiledMethod [
+	"The names of the undeclared variables that aCompiledMethod uses, in its blocks too"
+
+	| registry names |
+	registry := aCompiledMethod methodClass instanceSide undeclaredRegistry.
+	names := Set new.
+	aCompiledMethod withAllNestedLiteralsDo: [ :literal |
+		(literal isVariableBinding and: [ literal key isNotNil and: [ (registry associationAt: literal key ifAbsent: [ nil ]) == literal ] ]) ifTrue: [ names add: literal key ] ].
+	^ names
 ]

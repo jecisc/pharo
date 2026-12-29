@@ -5,7 +5,7 @@ I work in three phases, so that the system is never left half modified:
 
 1. Plan (`#plan:`), without side effect on the system. I build every new class and metaclass, a class after the classes it refers to, with its methods (`ShMethodRecompiler`), and I compare it with the old one (`ShClassChange`). A failure leaves the system as it was.
 2. Commit (`#commit`). First the code that is not mine runs, in the process of the caller: the slots and the class variables whose definition changes copy their values (`#prepareValues`), and the builder enhancers complete the new classes. Then, in a critical section (`#critical:`), one `elementsForwardIdentityTo:` replaces the old classes, metaclasses, class variables and instances at once (`#replaceOldObjects`), and the builder enhancers update what refers to the classes, such as the users of a trait (`#completeReplacement`).
-3. Finish (`#finish`), the system being consistent: sources, package, protocols, then the announcements, a class before the classes that refer to it, each class and metaclass once when it changed.
+3. Finish (`#finish`), the system being consistent: sources, package, protocols, then the announcements, a class before the classes that refer to it, each class and metaclass once when it changed, and the methods compiled again that use variables undeclared now (`MethodVariablesUndeclared`).
 
 A class whose definition changes only its package, tag or comment is not rebuilt.
 
@@ -93,17 +93,19 @@ ShClassModification >> blocksOfShrinkingInstances [
 ShClassModification >> build: aChange [
 	"Build the new class of aChange with its methods, the classes it refers to being built, and prepare its commit. Its builder is prepared (ShiftClassBuilder>>#prepareToBuild)"
 
-	| builder |
+	| builder recompiler |
 	builder := aChange builder.
 	builder createClasses.
 	replacedClasses
 		at: aChange oldClass put: aChange newClass;
 		at: aChange oldMetaclass put: aChange newMetaclass.
-	builder installMethodsWith: (ShMethodRecompiler from: aChange oldClass to: aChange newClass).
+	recompiler := ShMethodRecompiler from: aChange oldClass to: aChange newClass.
+	builder installMethodsWith: recompiler.
 	aChange isAnonymous ifFalse: [ installer bindMethodsOf: aChange newClass ].
 	"The pragmas of a class that is not installed must not be found. They are found again once the classes are replaced, see #finish"
 	aChange newMetaclass methods do: [ :method | method uncachePragmas ].
 	aChange compareClassesReplacing: replacedClasses.
+	aChange collectUndeclaredVariableNamesOf: recompiler compiledMethods.
 	aChange prepareCommit.
 	changes add: aChange
 ]
@@ -228,7 +230,7 @@ ShClassModification >> finish [
 
 { #category : 'finishing' }
 ShClassModification >> finish: aChange [
-	"The root gets the package and the comment of the definition. Another class keeps them: its definition is written only when it changed."
+	"The root gets the package and the comment of the definition. Another class keeps them: its definition is written only when it changed. The methods compiled again with variables undeclared now are announced after their class"
 
 	| newClass |
 	newClass := aChange newClass.
@@ -245,7 +247,8 @@ ShClassModification >> finish: aChange [
 		newClass removeEmptyProtocols.
 		newClass class removeEmptyProtocols ].
 	aChange instanceSideChanged ifTrue: [ self protect: [ installer announceModificationOf: newClass from: aChange announcementCopy ] ].
-	aChange classSideChanged ifTrue: [ self protect: [ installer announceModificationOf: newClass class from: aChange announcementCopy class ] ]
+	aChange classSideChanged ifTrue: [ self protect: [ installer announceModificationOf: newClass class from: aChange announcementCopy class ] ].
+	aChange undeclaredVariableNames keysAndValuesDo: [ :method :names | self protect: [ installer announceUndeclaredVariables: names of: method ] ]
 ]
 
 { #category : 'committing' }

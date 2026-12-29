@@ -131,6 +131,13 @@ ShiftClassInstaller >> announceModificationOf: aClass from: anAnnouncementCopy [
 		classModificationAppliedTo: aClass
 ]
 
+{ #category : 'notifications' }
+ShiftClassInstaller >> announceUndeclaredVariables: aCollection of: aCompiledMethod [
+	"A class modification compiled aCompiledMethod again, and it uses variables undeclared now: the slots or the class variables of these names are gone"
+
+	aCompiledMethod methodClass codeChangeAnnouncer announce: (MethodVariablesUndeclared method: aCompiledMethod variableNames: aCollection)
+]
+
 { #category : 'building' }
 ShiftClassInstaller >> bindMethodsOf: aClass [
 	"aClass is built to replace the class of the same name: its methods use the binding of this name in the environment, as the methods compiled in an installed class do"

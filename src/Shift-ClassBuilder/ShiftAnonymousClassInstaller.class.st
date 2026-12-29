@@ -17,6 +17,13 @@ ShiftAnonymousClassInstaller >> announceModificationOf: aClass from: anAnnouncem
 	"An anonymous class is not announced"
 ]
 
+{ #category : 'notifications' }
+ShiftAnonymousClassInstaller >> announceUndeclaredVariables: aCollection of: aCompiledMethod [
+	"An anonymous class is not announced"
+
+	
+]
+
 { #category : 'building' }
 ShiftAnonymousClassInstaller >> bindMethodsOf: aClass [
 	"An anonymous class has no binding in the environment"

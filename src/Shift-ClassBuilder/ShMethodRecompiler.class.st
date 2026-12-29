@@ -15,13 +15,15 @@ A class modification uses me for each class it rebuilds (`ShClassModification>>#
 
 - **oldClass** (`Class`): the class whose methods I give.
 - **newClass** (`Class`): the class that receives them, built but not installed.
+- **compiledMethods** (`IdentityDictionary` of `CompiledMethod` to `CompiledMethod`): the methods compiled again, with the new ones.
 "
 Class {
 	#name : 'ShMethodRecompiler',
 	#superclass : 'Object',
 	#instVars : [
 		'oldClass',
-		'newClass'
+		'newClass',
+		'compiledMethods'
 	],
 	#category : 'Shift-ClassBuilder-Builder',
 	#package : 'Shift-ClassBuilder',
@@ -35,6 +37,20 @@ ShMethodRecompiler class >> from: anOldClass to: aNewClass [
 		  oldClass: anOldClass;
 		  newClass: aNewClass;
 		  yourself
+]
+
+{ #category : 'private' }
+ShMethodRecompiler >> compile: aCompiledMethod from: anOldBehavior into: aNewBehavior [
+
+	aNewBehavior compile: aCompiledMethod selector from: anOldBehavior.
+	compiledMethods at: aCompiledMethod put: (aNewBehavior compiledMethodAt: aCompiledMethod selector)
+]
+
+{ #category : 'accessing' }
+ShMethodRecompiler >> compiledMethods [
+	"The methods of the old class that I compiled again, each with the method it gave"
+
+	^ compiledMethods
 ]
 
 { #category : 'private' }
@@ -75,6 +91,13 @@ ShMethodRecompiler >> copyBlocksOf: aCompiledCode [
 				 yourself) ] ]
 ]
 
+{ #category : 'initialization' }
+ShMethodRecompiler >> initialize [
+
+	super initialize.
+	compiledMethods := IdentityDictionary new
+]
+
 { #category : 'accessing' }
 ShMethodRecompiler >> newClass: aClass [
 
@@ -105,5 +128,5 @@ ShMethodRecompiler >> recompileMethodsOf: anOldBehavior into: aNewBehavior [
 	anOldBehavior localSelectors do: [ :selector |
 		| method |
 		method := anOldBehavior compiledMethodAt: selector.
-		(policy reasonToRecompile: method) ifNil: [ self copy: method into: aNewBehavior ] ifNotNil: [ aNewBehavior compile: selector from: anOldBehavior ] ]
+		(policy reasonToRecompile: method) ifNil: [ self copy: method into: aNewBehavior ] ifNotNil: [ self compile: method from: anOldBehavior into: aNewBehavior ] ]
 ]

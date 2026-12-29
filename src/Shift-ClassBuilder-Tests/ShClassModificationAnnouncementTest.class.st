@@ -1,5 +1,5 @@
 "
-I check what a modification of a hierarchy announces: each class and metaclass that it changes, once, a superclass before its subclasses.
+I check what a modification of a hierarchy announces: each class and metaclass that it changes, once, a superclass before its subclasses, then the methods that use a variable it removes.
 "
 Class {
 	#name : 'ShClassModificationAnnouncementTest',
@@ -8,6 +8,16 @@ Class {
 	#package : 'Shift-ClassBuilder-Tests',
 	#tag : 'Installer'
 }
+
+{ #category : 'helpers' }
+ShClassModificationAnnouncementTest >> announcementsOfUndeclaredVariablesWhile: aBlock [
+
+	| announcements |
+	announcements := OrderedCollection new.
+	self class codeChangeAnnouncer when: MethodVariablesUndeclared do: [ :announcement | announcements add: announcement ] for: self.
+	aBlock value.
+	^ announcements
+]
 
 { #category : 'helpers' }
 ShClassModificationAnnouncementTest >> namesOfTheClassesAnnouncedWhile: aBlock [
@@ -44,4 +54,38 @@ ShClassModificationAnnouncementTest >> testAddingAClassVariableAnnouncesTheSubcl
 
 	self assert: names first equals: root name.
 	self assertCollection: names hasSameElements: (self hierarchyClasses collect: [ :class | class name ])
+]
+
+{ #category : 'tests' }
+ShClassModificationAnnouncementTest >> testMethodThatKeepsItsUndeclaredVariableIsNotAnnounced [
+	"It uses a slot that moves: it is compiled again, with the same undeclared variable"
+
+	self buildHierarchy.
+	root compiler
+		source: 'useUndeclared ^ { a . ShUndeclaredOfTheAnnouncementTest }';
+		permitUndeclared: true;
+		install.
+
+	self assertEmpty: (self announcementsOfUndeclaredVariablesWhile: [ self redefine: root slots: #( b a ) ])
+]
+
+{ #category : 'tests' }
+ShClassModificationAnnouncementTest >> testRemovingASlotAnnouncesTheMethodsThatUseIt [
+	"Their source does not change: Monticello must not mark their package as modified"
+
+	| announcements |
+	self buildHierarchy.
+	classFactory silentlyCompile: 'useB ^ b' in: root.
+	classFactory silentlyCompile: 'useA ^ a' in: root.
+	classFactory silentlyCompile: 'useBAndC ^ { b . c }' in: subclassA.
+
+	announcements := self announcementsOfUndeclaredVariablesWhile: [ self redefine: root slots: #( a ) ].
+
+	self assert: announcements size equals: 2.
+	self assertCollection: (announcements collect: [ :announcement | announcement method ]) hasSameElements: {
+		(root >> #useB).
+		(subclassA >> #useBAndC) }.
+	announcements do: [ :announcement |
+		self assert: announcement variableNames equals: #( b ).
+		self assertEmpty: announcement packagesAffected ]
 ]
