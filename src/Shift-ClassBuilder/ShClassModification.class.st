@@ -4,7 +4,7 @@ I modify a class that already exists, with the classes that refer to it: its sub
 I work in three phases, so that the system is never left half modified:
 
 1. Plan (`#plan:`), without side effect on the system. I build every new class and metaclass, a class after the classes it refers to, with its methods (`ShMethodRecompiler`), and I compare it with the old one (`ShClassChange`). A failure leaves the system as it was.
-2. Commit (`#commit`). First the code that is not mine runs, in the process of the caller: the slots and the class variables whose definition changes copy their values (`#prepareValues`), and the builder enhancers complete the new classes. Then, in a critical section (`#critical:`), one `elementsForwardIdentityTo:` replaces the old classes, metaclasses, class variables and instances at once (`#replaceOldObjects`), and the builder enhancers update what refers to the classes, such as the users of a trait (`#completeReplacement`).
+2. Commit (`#commit`). First the caller accepts the loss of the indexed fields that a new layout cannot hold, if any (`ShLostIndexedFieldsError`). Then the code that is not mine runs, in the process of the caller: the slots and the class variables whose definition changes copy their values (`#prepareValues`), and the builder enhancers complete the new classes. Then, in a critical section (`#critical:`), one `elementsForwardIdentityTo:` replaces the old classes, metaclasses, class variables and instances at once (`#replaceOldObjects`), and the builder enhancers update what refers to the classes, such as the users of a trait (`#completeReplacement`).
 3. Finish (`#finish`), the system being consistent: sources, package, protocols, then the announcements, a class before the classes that refer to it, each class and metaclass once when it changed, and the methods compiled again that use variables undeclared now (`MethodVariablesUndeclared`).
 
 A class whose definition changes only its package, tag or comment is not rebuilt.
@@ -12,7 +12,7 @@ A class whose definition changes only its package, tag or comment is not rebuilt
 ## Design Rationale
 
 - The critical section runs in a process of the highest priority, while the process of the caller waits for it. Raising the priority of the caller would not do: when the debugger steps the modification, its code runs in the process of the debugger.
-- The code of the slots runs in the process of the caller, out of the critical section: it can wait, signal an exception to the caller, or be debugged. Meanwhile, instances are created or change. The critical section gives them their copy first, on behalf of the process of the caller. When this code signals an exception, or when a class changed, the attempt stops before it replaced anything, and the commit starts again. The copies that are up to date stay. After a few attempts it gives up (`ShClassModificationInterruptedError`).
+- The code of the slots runs in the process of the caller, out of the critical section: it can wait, signal an exception to the caller, or be debugged. Meanwhile, instances are created or change. The critical section gives them their copy first, on behalf of the process of the caller. When this code signals an exception, when a class changed, or when an instance would lose indexed fields without the agreement of the caller, the attempt stops before it replaced anything, and the commit starts again. The copies that are up to date stay. After a few attempts it gives up (`ShClassModificationInterruptedError`).
 - The builder enhancers update what refers to the classes in the critical section too: nothing can terminate the modification between the become and them. The handlers of the caller are in another process: a notification runs its default action, any other exception, a warning included, stops the builder enhancer and is one of the errors signalled at the end.
 - A failure after the become, of a builder enhancer or of a subscriber for example, does not stop the next steps: once all are done, a `ShClassModificationFinishError` holds the errors, each with a copy of its stack.
 - A block created on an old instance or class runs the old code. The commit gives it the new object as receiver: the become leaves its receiver forwarded, and the virtual machine loops when such a block reads a field. When the block accesses a field whose slot moved, it would access another slot: it runs instead the block at the same place in the new version of its method, compiled from the same source, or signals an error when there is none.
@@ -206,9 +206,10 @@ ShClassModification >> classesToRebuildFrom: aClass [
 
 { #category : 'committing' }
 ShClassModification >> commit [
-	"Phase 2: replace the old classes, metaclasses, class variables and instances at once. The code of the slots runs first, in my process: it can wait or signal an exception to the caller. Then the critical section replaces everything, or nothing when this code still has to run: the commit tries again"
+	"Phase 2: replace the old classes, metaclasses, class variables and instances at once. The caller first accepts the loss of the indexed fields that a new layout cannot hold. Then the code of the slots runs, in my process: it can wait or signal an exception to the caller. Then the critical section replaces everything, or nothing when this code still has to run, or when an instance would lose fields that the caller did not accept to lose: the commit tries again"
 
 	self maximumAttempts timesRepeat: [
+		self instanceMigrations do: [ :migration | migration checkIndexedFields ].
 		self prepareValues.
 		changes do: [ :change | installer tellEnhancerBeforeReplacing: change ].
 		(self critical: [ self replaceOldObjects ]) ifTrue: [ ^ self ].
@@ -536,7 +537,7 @@ ShClassModification >> replace: oldObjects by: newObjects [
 
 { #category : 'committing' }
 ShClassModification >> replaceOldObjects [
-	"In the critical section. Answer whether I replaced the old classes. If not, I changed nothing: a class changed, or the code of a slot must run in the process of the caller.
+	"In the critical section. Answer whether I replaced the old classes. If not, I changed nothing: a class changed, the code of a slot must run in the process of the caller, or an instance would lose indexed fields and the caller did not accept it.
 	The instances that appeared or changed since #prepareValues get their copy here first, as a process could create some at each attempt. From the collection of the instances to the become, only this method runs, with primitives and with methods that create no other object than arrays, blocks and the copies: an old class can be one that the installer uses, WriteStream for example, and an instance created after the collection would keep the fields of the old class. So the become replaces every instance of the old classes"
 
 	| oldObjects newObjects collector blocks compiledBlocks receivers newReceivers instances copies |

@@ -76,6 +76,63 @@ ShInterruptedClassModificationTest >> testExceptionInTheCriticalSectionIsSignall
 ]
 
 { #category : 'tests' }
+ShInterruptedClassModificationTest >> testIndexedFieldWrittenByTheCodeOfAClassSlotIsNotLost [
+	"The first read changes the slot, so that its code runs again in the critical section, where it writes a value that the new layout cannot hold"
+
+	| instance readCount |
+	root := classFactory make: [ :builder |
+		        builder
+			        layoutClass: VariableLayout;
+			        classSlots: { (#cache => ShActionSlot) } ].
+	instance := root new: 1.
+	instance basicAt: 1 put: 5.
+	readCount := 0.
+	(root class slotNamed: #cache) whenReadDo: [ :class |
+		readCount := readCount + 1.
+		readCount = 1 ifTrue: [ class instVarNamed: #cache put: Object new ].
+		readCount = 2 ifTrue: [ instance basicAt: 1 put: 1000 ] ].
+
+	self
+		should: [
+			self redefine: root with: [ :builder |
+				builder
+					layoutClass: ByteLayout;
+					classSlots: #( cache ) ] ]
+		raise: ShLostIndexedFieldsError.
+
+	self assert: readCount equals: 2.
+	self assert: (instance basicAt: 1) equals: 1000.
+	self assert: root classLayout class identicalTo: VariableLayout.
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
+ShInterruptedClassModificationTest >> testIndexedFieldsOfAnInstanceCreatedByTheCodeOfASlotAreNotLost [
+	"The caller had nothing to accept before the code of the slot ran"
+
+	| lateInstance |
+	root := classFactory make: [ :builder |
+		        builder
+			        layoutClass: VariableLayout;
+			        slots: { (#a => ShActionSlot) } ].
+	instances := { (root new: 0) }.
+	(root slotNamed: #a) whenReadDo: [ :instance | lateInstance ifNil: [ lateInstance := root new: 2 ] ].
+
+	self
+		should: [
+			self redefine: root with: [ :builder |
+				builder
+					layoutClass: FixedLayout;
+					slots: #( a ) ] ]
+		raise: ShLostIndexedFieldsError.
+
+	self assert: lateInstance basicSize equals: 2.
+	self assert: lateInstance class identicalTo: root.
+	self assert: root isVariable.
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
 ShInterruptedClassModificationTest >> testInstanceCreatedByAnotherProcessWhileAHandlerWaitsIsMigrated [
 	"As in a debugger: other processes run until the user proceeds"
 

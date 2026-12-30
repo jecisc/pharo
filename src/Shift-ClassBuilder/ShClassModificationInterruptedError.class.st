@@ -2,7 +2,7 @@
 I am signalled when a class modification gives up its commit (`ShClassModification>>#commit`). The classes and their instances are as they were. Either:
 
 - At each of its attempts to replace the class, code that is not the one of the class installer, mostly the code of a slot, created or changed instances of the class that need this code again.
-- The critical section failed: an instance does not fit in the new layout of the class, for example. `#exception` answers what was signalled there. It keeps a copy of its stack (`Exception>>#freeze`): `error exception debug` opens a debugger where it was signalled.
+- The critical section failed: an instance cannot be copied to the new layout of the class, for example. `#exception` answers what was signalled there. It keeps a copy of its stack (`Exception>>#freeze`): `error exception debug` opens a debugger where it was signalled.
 
 ## Variables
 

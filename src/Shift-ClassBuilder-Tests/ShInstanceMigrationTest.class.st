@@ -163,6 +163,114 @@ ShInstanceMigrationTest >> testBlocksOfAProxyDependOnItsRealClass [
 ]
 
 { #category : 'tests' }
+ShInstanceMigrationTest >> testChangingAVariableLayoutToAFixedOneKeepsTheIndexedFields [
+	"The modification is refused before the code of the slots runs"
+
+	| instance ranCode |
+	root := classFactory make: [ :builder |
+		        builder
+			        layoutClass: VariableLayout;
+			        slots: { (#a => ShActionSlot) } ].
+	instance := root new: 3.
+	ranCode := false.
+	(root slotNamed: #a) whenReadDo: [ :object | ranCode := true ].
+
+	self
+		should: [
+			self redefine: root with: [ :builder |
+				builder
+					layoutClass: FixedLayout;
+					slots: #( a ) ] ]
+		raise: ShLostIndexedFieldsError
+		whoseDescriptionIncludes: 'of 1 of its instances'
+		description: 'the caller must accept the loss of the indexed fields'.
+
+	self deny: ranCode.
+	self assert: instance basicSize equals: 3.
+	self assert: root isVariable.
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
+ShInstanceMigrationTest >> testChangingAVariableLayoutToAFixedOneWithoutIndexedFieldsIsAccepted [
+
+	| instance |
+	root := classFactory make: [ :builder |
+		        builder
+			        layoutClass: VariableLayout;
+			        slots: #( a ) ].
+	instance := root new: 0.
+	instance instVarNamed: #a put: 1.
+
+	self redefine: root with: [ :builder | builder layoutClass: FixedLayout ].
+
+	self deny: instance class isVariable.
+	self assert: (instance instVarNamed: #a) equals: 1.
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
+ShInstanceMigrationTest >> testDeadInstancesDoNotRefuseANewLayout [
+	"Nobody refers to the instance, but it is still in memory"
+
+	root := classFactory make: [ :builder | builder layoutClass: VariableLayout ].
+	(root new: 2) basicAt: 1 put: 3.
+	self assert: root allInstances size equals: 1.
+
+	self redefine: root with: [ :builder | builder layoutClass: FixedLayout ].
+
+	self deny: root isVariable.
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
+ShInstanceMigrationTest >> testIndexedFieldsThatDoNotFitAreLostWhenTheCallerAcceptsIt [
+
+	| words objects |
+	root := classFactory make: [ :builder | builder layoutClass: WordLayout ].
+	words := root new: 3.
+	words
+		basicAt: 1 put: 255;
+		basicAt: 2 put: 256.
+
+	[ self redefine: root with: [ :builder | builder layoutClass: ByteLayout ] ] on: ShLostIndexedFieldsError do: [ :error | error resume ].
+
+	self assert: root isBytes.
+	self assert: ((1 to: 3) collect: [ :index | words basicAt: index ]) equals: #( 255 0 0 ).
+
+	root := classFactory make: [ :builder | builder layoutClass: VariableLayout ].
+	objects := root new: 2.
+	objects basicAt: 1 put: Object new.
+	[ self redefine: root with: [ :builder | builder layoutClass: FixedLayout ] ] on: ShLostIndexedFieldsError do: [ :error | error resume ].
+
+	self assert: objects class identicalTo: root.
+	self assert: objects basicSize equals: 0.
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
+ShInstanceMigrationTest >> testIndexedFieldsThatFitInTheNewLayoutAreKept [
+	"nil is the default value of a field of a variable class: a layout of bits holds 0 instead"
+
+	| instance |
+	root := classFactory make: [ :builder | builder layoutClass: VariableLayout ].
+	instance := root new: 3.
+	instance
+		basicAt: 1 put: 255;
+		basicAt: 2 put: 0.
+
+	{
+		DoubleWordLayout.
+		ByteLayout.
+		VariableLayout.
+		WeakLayout } do: [ :layoutClass |
+			self redefine: root with: [ :builder | builder layoutClass: layoutClass ].
+			self assert: root classLayout class identicalTo: layoutClass.
+			self assert: ((1 to: 3) collect: [ :index | instance basicAt: index ]) equals: #( 255 0 0 ) ].
+	self assertHierarchyIsConsistent
+]
+
+{ #category : 'tests' }
 ShInstanceMigrationTest >> testInstallerCreatesNoInstanceOfTheClassesItUsesDuringTheReplacement [
 	"It can modify a class that it uses, such as WriteStream: an instance created once the instances are collected would keep its fields. The many classes make it scan all the objects"
 
@@ -212,12 +320,22 @@ ShInstanceMigrationTest >> testInstancesThatAnswerOtherIndexedFieldsKeepTheirVal
 	| instance fields |
 	self buildHierarchy.
 	self redefine: root with: [ :builder | builder layoutClass: VariableLayout ].
-	instance := subclassA new: 2.
-	fields := Array with: 1 with: 2.
+	instance := root new: 2.
+	fields := Array with: 1 with: 1000.
 	fields withIndexDo: [ :value :index | instance basicAt: index put: value ].
 	#( 'basicSize ^ 0' 'basicAt: anIndex ^ nil' 'basicAt: anIndex put: anObject ^ anObject' ) do: [ :source | classFactory silentlyCompile: source in: root ].
 
 	self redefine: root slots: #( z a b ).
+	{
+		FixedLayout.
+		ByteLayout } do: [ :layoutClass |
+			self
+				should: [
+					self redefine: root with: [ :builder |
+						builder
+							layoutClass: layoutClass;
+							slots: #(  ) ] ]
+				raise: ShLostIndexedFieldsError ].
 
 	self assert: (thisContext objectSize: instance) equals: 2.
 	self assert: ((1 to: 2) collect: [ :index | thisContext object: instance basicAt: index ]) equals: fields
@@ -225,7 +343,7 @@ ShInstanceMigrationTest >> testInstancesThatAnswerOtherIndexedFieldsKeepTheirVal
 
 { #category : 'tests' }
 ShInstanceMigrationTest >> testLayoutThatCannotHoldTheIndexedFieldsIsRefused [
-	"The store fails in the critical section, after some fields were copied"
+	"The first field fits, the second does not"
 
 	| class instance |
 	class := classFactory make: [ :builder | builder layoutClass: VariableLayout ].
@@ -234,7 +352,7 @@ ShInstanceMigrationTest >> testLayoutThatCannotHoldTheIndexedFieldsIsRefused [
 		basicAt: 1 put: 1;
 		basicAt: 2 put: 1000.
 
-	self should: [ self redefine: class with: [ :builder | builder layoutClass: ByteLayout ] ] raise: ShClassModificationInterruptedError.
+	self should: [ self redefine: class with: [ :builder | builder layoutClass: ByteLayout ] ] raise: ShLostIndexedFieldsError.
 
 	self assert: class classLayout class equals: VariableLayout.
 	self assert: ((1 to: 2) collect: [ :index | instance basicAt: index ]) equals: #( 1 1000 )
@@ -269,7 +387,7 @@ ShInstanceMigrationTest >> testReadOnlyInstancesThatBecomeWeakAreWritable [
 				        builder
 					        layoutClass: VariableLayout;
 					        slots: #( a b ) ].
-			instance := root new: 1.
+			instance := root new.
 			instance
 				instVarNamed: #a put: self;
 				beReadOnlyObject.
