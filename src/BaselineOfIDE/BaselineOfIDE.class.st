@@ -167,10 +167,12 @@ BaselineOfIDE >> load: aProject group: aGroupName spec: spec [
 ]
 
 { #category : 'actions' }
-BaselineOfIDE >> loadExtraTools [
-	"Load NewTools-DocumentBrowser-GitHubResource packages depending on Iceberg GitHub plugin"
+BaselineOfIDE >> loadExtraToolsWithPharoVersion: aRepositoryDescription [
+	"Load NewTools-DocumentBrowser-GitHubResource packages depending on Iceberg GitHub plugin.
+	This is a new Metacello script, so give it the Pharo version of the script that loads me. The commit of the image may not exist on GitHub: in the CI it can be a local merge."
 
 	Metacello new
+		pharoVersion: aRepositoryDescription;
 		baseline: 'NewToolsDocumentBrowser';
 		repository: (self classNamed: #BaselineOfPharo) documentBrowserRepository;
 		onConflictUseIncoming;
@@ -280,7 +282,7 @@ BaselineOfIDE >> postload: loader package: packageSpec [
 	RubSmalltalkEditor completionEngineClass: CoCompletionEngine.
 
 	self loadIceberg.
-	self loadExtraTools.
+	self loadExtraToolsWithPharoVersion: loader engine pharoVersion description.
 	self makeCalypsoDefaultBrowser.
 
 	Initialized := true
