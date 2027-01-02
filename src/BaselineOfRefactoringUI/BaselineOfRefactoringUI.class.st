@@ -15,28 +15,15 @@ BaselineOfRefactoringUI >> baseline: spec [
 				baseline: 'Refactoring' with: [ spec loads: #( 'Core' ) ];
 				baseline: 'Scopes' with: [ spec loads: #( 'Core' ) ];
 				baseline: 'UIInfrastructure'.
-			self newTools: spec.
 			self spec2: spec.
 
 			spec
-				package: 'Refactoring-UI' with: [ spec requires: #( 'Commander2' 'NewTools' 'Refactoring' 'Scopes' 'Spec2' 'UIInfrastructure' ) ];
+				package: 'Refactoring-UI' with: [ spec requires: #( 'Commander2' 'Refactoring' 'Scopes' 'Spec2' 'UIInfrastructure' ) ];
 				package: 'Refactoring-UI-Tests' with: [ spec requires: #( 'Refactoring-UI' ) ].
 
 			spec
 				group: 'Core' with: #( 'Refactoring-UI' );
 				group: 'Tests' with: #( 'Refactoring-UI-Tests' ) ]
-]
-
-{ #category : 'external projects' }
-BaselineOfRefactoringUI >> newTools: spec [
-
-	spec baseline: 'NewTools' with: [
-			spec
-				repository: (self class environment
-						 at: #BaselineOfPharo
-						 ifPresent: [ :baseline | baseline newToolsRepository ]
-						 ifAbsent: [ 'github://pharo-spec/NewTools:Pharo15/src' ]);
-				loads: #( 'NewTools-Core' ) ]
 ]
 
 { #category : 'external projects' }
