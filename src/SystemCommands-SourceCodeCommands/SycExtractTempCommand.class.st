@@ -23,7 +23,7 @@ SycExtractTempCommand >> canBeExecuted [
 { #category : 'execution' }
 SycExtractTempCommand >> executeRefactoring [ 
 
-	(ReExtractTempDriver new
+	((ReExtractTempDriver newApplication: self application)
 		  extract: self sourceNode sourceInterval
 		  from: self method selector
 		  in: self method origin;

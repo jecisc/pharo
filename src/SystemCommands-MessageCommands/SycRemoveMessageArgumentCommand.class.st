@@ -60,7 +60,7 @@ SycRemoveMessageArgumentCommand >> createRefactoring [
 { #category : 'execution' }
 SycRemoveMessageArgumentCommand >> executeRefactoring [
 
-	ReRemoveParameterDriver new
+	(ReRemoveParameterDriver newApplication: self application)
 		scopes: refactoringScopes
 		model: model
 		removeParameterFromMethodSignature: originalMessage

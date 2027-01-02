@@ -22,9 +22,10 @@ SycNewExtractMethodCommand >> canBeExecuted [
 SycNewExtractMethodCommand >> executeRefactoring [
 
 	| selectedInterval driver |
-	selectedInterval := self selectedTextInterval ifEmpty: [
-					self sourceNode sourceInterval ].
-	driver := ReExtractMethodDriver new
+	selectedInterval := self selectedTextInterval
+		ifEmpty: [ self sourceNode sourceInterval ]
+		ifNotEmpty: [ :interval | self sourceIntervalFor: interval ].
+	driver := (ReExtractMethodDriver newApplication: self application)
 							scopes: refactoringScopes;
 							model: model;
 							extract: (self method sourceCode

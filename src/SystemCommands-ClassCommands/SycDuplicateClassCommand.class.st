@@ -27,6 +27,7 @@ SycDuplicateClassCommand >> executeRefactoring [
 
 	| driver |
 	driver := (ReDuplicateClassDriver className: self targetClass name) scopes: refactoringScopes.
+	driver application: self application.
 	driver runRefactoring
 ]
 
