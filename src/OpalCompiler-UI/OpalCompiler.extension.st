@@ -37,7 +37,7 @@ OpalCompiler >> evaluate [
 	ast ifNil: [ ^ nil ].
 	doItMethod ifNil: [ ^ nil ].
 
-	value := self semanticScope evaluateDoIt: doItMethod.
+	value := self receiver withArgs: #(  ) executeMethod: doItMethod.
 
 	self logged == true ifTrue: [ self semanticScope announceDoItEvaluation: source by: self class codeSupportAnnouncer ].
 	^ value
@@ -49,4 +49,10 @@ OpalCompiler >> evaluate: textOrString [
 	^self
 		source: textOrString;
 		evaluate
+]
+
+{ #category : '*OpalCompiler-UI' }
+OpalCompiler >> failBlock [
+
+	^ failBlock
 ]

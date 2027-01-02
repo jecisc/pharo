@@ -10,13 +10,17 @@ BaselineOfNewValueHolder >> baseline: spec [
 	<baseline>
 	
 	spec for: #common do: [ 
-		spec package: 'NewValueHolder-Core'.
+		"NewValueHolder is a Model"
+		spec baseline: 'MorphicCore' with: [ spec loads: #( 'System-Model' ) ].
+		spec package: 'NewValueHolder-Core' with: [ spec requires: #( 'MorphicCore' ) ].
 		spec package: 'NewValueHolder-Tests' 
 			with: [ spec requires: #('NewValueHolder-Core') ].
 		
-		spec group: 'default' with: #('core' 'tests').
-		spec group: 'core' with: #('NewValueHolder-Core').
-		spec group: 'tests' with: #('NewValueHolder-Tests') ]
+		spec group: 'default' with: #('Core' 'Tests').
+		spec group: 'Core' with: #('NewValueHolder-Core').
+		"Old name of Core. Spec uses it: remove it once Spec uses Core"
+		spec group: 'core' with: #('Core').
+		spec group: 'Tests' with: #('NewValueHolder-Tests') ]
 ]
 
 { #category : 'accessing' }

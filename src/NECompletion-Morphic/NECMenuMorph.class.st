@@ -186,7 +186,7 @@ NECMenuMorph class >> section: aString on: aTextStream [
 	aTextStream
 		withAttributes: self sectionAttributes
 		do: [aTextStream nextPutAll: aString].
-	aTextStream cr
+	aTextStream newLine
 ]
 
 { #category : 'help text' }
@@ -218,11 +218,11 @@ NECMenuMorph class >> shortcut: aString text: secondString on: aTextStream [
 	aTextStream
 		withAttributes: self shortcutAttributes
 		do: [aTextStream nextPutAll: aString;
-				 cr].
+				 newLine].
 	aTextStream
 		withAttributes: self explanationAttributes
 		do: [aTextStream nextPutAll: secondString;
-				 cr]
+				 newLine]
 ]
 
 { #category : 'help text' }
@@ -389,6 +389,11 @@ NECMenuMorph >> drawOn: aCanvas [
 	self
 		drawMessageOn: aCanvas
 		in: rectangle
+]
+
+{ #category : 'drawing' }
+NECMenuMorph >> drawOnAthensCanvas: anAthensCanvas [
+	self drawOnCanvasWrapperFor: anAthensCanvas
 ]
 
 { #category : 'drawing' }

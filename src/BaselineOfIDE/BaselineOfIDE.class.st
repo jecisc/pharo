@@ -46,19 +46,20 @@ BaselineOfIDE >> baseline: spec [
 			package: 'Tool-MorphicProfiler'
 			with: [ spec requires: #( 'BasicTools' ) ].
 		spec baseline: 'Athens'.
+		spec baseline: 'AthensMorphic'.
 		spec baseline: 'Flashback'.
 
 		self
 			load: 'Shift' group: 'shift-tests' spec: spec;
-			load: 'Traits' group: 'traits-tests' spec: spec;
-			load: 'Slot' group: 'slot-tests' spec: spec;
+			load: 'Traits' group: 'Tests' spec: spec;
+			load: 'Slot' group: 'Tests' spec: spec;
 			load: 'Clap' group: 'Development' spec: spec.
 
 		spec
 			baseline: 'SUnit' with: [ spec loads: #( 'Tests' 'UITests' ) ].
 		self
 			load: 'EnlumineurFormatter' group: 'Tests' spec: spec;
-			load: 'Reflectivity' group: 'tests' spec: spec;
+			load: 'Reflectivity' group: #( 'tools' 'Tests' 'Examples' ) spec: spec;
 			load: 'DebugPoints' group: 'Tests' spec: spec;
 			load: 'Refactoring' group: 'Tests' spec: spec.
 
@@ -67,8 +68,7 @@ BaselineOfIDE >> baseline: spec [
 		spec package: 'Network-Mail-Tests'.
 		spec package: 'Rubric-SpecFindReplaceDialog'.
 
-		spec package: 'OpalCompiler-UI'.
-		spec package: 'OpalCompiler-UI-Tests'.
+		self load: 'Compiler' group: #( 'UI' 'UITests' ) spec: spec.
 
 		self load: 'Monticello' group: 'Tests' spec: spec.
 		self load: 'Metacello' group: 'Tests' spec: spec.
@@ -85,6 +85,8 @@ BaselineOfIDE >> baseline: spec [
 		
 
 		self load: 'Epicea' group: 'Browsers' spec: spec.
+		"It needs Spec, so it is not in the baseline of Epicea"
+		spec package: 'Hiedra-Examples-Spec' with: [ spec requires: #( 'Epicea' ) ].
 
 		spec baseline: 'Misc'.
 
@@ -96,8 +98,9 @@ BaselineOfIDE >> baseline: spec [
 		spec baseline: 'SortFunctions'.
 		spec baseline: 'Equals'.
 
-		self load: 'NewValueHolder' group: 'tests' spec: spec.
-		spec package: 'STON-Extensions'.
+		self load: 'NewValueHolder' group: 'Tests' spec: spec.
+		spec baseline: 'Ston'.
+		spec baseline: 'StonExtensions'.
 
 		spec package: 'BaselineOfKernel'.
 		spec package: 'BaselineOfCompiler'.
@@ -123,6 +126,7 @@ BaselineOfIDE >> baseline: spec [
 		self roassal: spec.
 		self microdown: spec.
 		self newTools: spec.
+		spec baseline: 'SystemCommandsNewTools'.
 		self drTests: spec.
 
 		spec project: 'Clap-UI' copyFrom: 'Clap' with: [ spec loads: #('UI') ].
@@ -163,10 +167,12 @@ BaselineOfIDE >> load: aProject group: aGroupName spec: spec [
 ]
 
 { #category : 'actions' }
-BaselineOfIDE >> loadExtraTools [
-	"Load NewTools-DocumentBrowser-GitHubResource packages depending on Iceberg GitHub plugin"
+BaselineOfIDE >> loadExtraToolsWithPharoVersion: aRepositoryDescription [
+	"Load NewTools-DocumentBrowser-GitHubResource packages depending on Iceberg GitHub plugin.
+	This is a new Metacello script, so give it the Pharo version of the script that loads me. The commit of the image may not exist on GitHub: in the CI it can be a local merge."
 
 	Metacello new
+		pharoVersion: aRepositoryDescription;
 		baseline: 'NewToolsDocumentBrowser';
 		repository: (self classNamed: #BaselineOfPharo) documentBrowserRepository;
 		onConflictUseIncoming;
@@ -276,7 +282,7 @@ BaselineOfIDE >> postload: loader package: packageSpec [
 	RubSmalltalkEditor completionEngineClass: CoCompletionEngine.
 
 	self loadIceberg.
-	self loadExtraTools.
+	self loadExtraToolsWithPharoVersion: loader engine pharoVersion description.
 	self makeCalypsoDefaultBrowser.
 
 	Initialized := true

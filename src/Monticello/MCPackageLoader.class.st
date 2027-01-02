@@ -82,7 +82,11 @@ MCPackageLoader >> analyze [
 
 { #category : 'private' }
 MCPackageLoader >> basicLoad [
+	"A method definition reads its time stamp lazily from the changes file, and that file answers no time stamp while its flush is deferred: read them before."
 
+	additions
+		select: [ :each | each isMethodDefinition ]
+		thenDo: [ :each | each timeStamp ].
 	SourcesManager current deferFlushDuring: [ self basicLoadDefinitions ]
 ]
 
@@ -120,22 +124,22 @@ MCPackageLoader >> dependencyWarning [
 			  nextPutAll: 'Package ';
 			  nextPutAll: packageName;
 			  nextPutAll: ' depends on the following classes:';
-			  cr.
+			  newLine.
 		  requirements do: [ :each |
 			  stream
 				  space;
 				  space;
 				  nextPutAll: each;
-				  cr ].
+				  newLine ].
 		  stream
 			  nextPutAll: 'You must resolve these dependencies before you will be able to load these definitions: ';
-			  cr.
+			  newLine.
 		  unloadableDefinitions do: [ :ea |
 			  stream
 				  space;
 				  space;
 				  nextPutAll: ea summary;
-				  cr ] ]
+				  newLine ] ]
 ]
 
 { #category : 'private' }
@@ -300,7 +304,7 @@ MCPackageLoader >> warnAboutErrors: errorsDict [
 	self notify: (String streamContents: [ :s |
 			 s
 				 nextPutAll: 'The following definitions had errors while loading.  Press Proceed to try to load them again (they may work on a second pass):';
-				 cr.
+				 newLine.
 			 errorsDict keysDo: [ :ea |
 				 s
 					 space;
@@ -309,5 +313,5 @@ MCPackageLoader >> warnAboutErrors: errorsDict [
 					 nextPutAll: ' (';
 					 nextPutAll: ((errorsDict at: ea) description asString);
 					 nextPutAll: ')';
-					 cr ] ])
+					 newLine ] ])
 ]

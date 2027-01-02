@@ -135,10 +135,16 @@ MessageTally class >> defaultPollPeriod: numberOfMilliseconds [
 { #category : 'examples' }
 MessageTally class >> example [
 
+	^ self exampleInWorld: self currentWorld
+]
+
+{ #category : 'examples' }
+MessageTally class >> exampleInWorld: aWorld [
+
 	[1000 timesRepeat: [3.14159 printString. Processor yield]] fork.
 	[1000 timesRepeat: [20 factorial. Processor yield]] fork.
 	[1000 timesRepeat: [20 factorial. Processor yield]] fork.
-	MessageTally spyAllOn: [ (Delay forMilliseconds: 100) wait]
+	^ self spyAllOn: [ (Delay forMilliseconds: 100) wait ] cutoff: 1 inWorld: aWorld
 ]
 
 { #category : 'examples' }
@@ -156,6 +162,14 @@ MessageTally class >> spyAllOn: aBlock [
 
 { #category : 'spying' }
 MessageTally class >> spyAllOn: aBlock cutoff: aNumber [
+
+	^ self spyAllOn: aBlock cutoff: aNumber inWorld: self currentWorld
+]
+
+{ #category : 'spying' }
+MessageTally class >> spyAllOn: aBlock cutoff: aNumber inWorld: aWorld [
+	"Spy on all the processes in the system, and open the results in a window of aWorld"
+
 	| node result |
 	node := self new.
 	node reportOtherProcesses: true.	"Irrelevant in this case. All processes will be reported on their own."
@@ -164,7 +178,7 @@ MessageTally class >> spyAllOn: aBlock cutoff: aNumber [
 		withText:
 				(String streamContents: [ :s |  node report: s cutoff: aNumber; close ])
 			label: 'Spy Results';
-		openInWorld.
+		openInWorld: aWorld.
 	^ result
 ]
 
@@ -172,7 +186,25 @@ MessageTally class >> spyAllOn: aBlock cutoff: aNumber [
 MessageTally class >> spyFor: seconds [
 	"Run the system profiler for the specified number of seconds"
 
-	^self spyOn: [ (Delay forSeconds: seconds) wait ]
+	^ self spyFor: seconds inWorld: self currentWorld
+]
+
+{ #category : 'spying' }
+MessageTally class >> spyFor: seconds inWorld: aWorld [
+	"Run the system profiler for the specified number of seconds, and open the results in a window of aWorld"
+
+	| node |
+	node := self
+		        spyOn: [ (Delay forSeconds: seconds) wait ]
+		        reportOtherProcesses: false
+		        cutoff: 1
+		        openResultWindow: false
+		        closeAfter: false.
+	StandardWindow new
+		withText: (String streamContents: [ :s | node report: s cutoff: 1 ]) label: 'Spy Results';
+		openInWorld: aWorld.
+	node close.
+	^ node
 ]
 
 { #category : 'spying' }
@@ -261,7 +293,7 @@ MessageTally class >> spyOn: aBlock toFileNamed: fileName reportOtherProcesses: 
 	node := self new.
 	node reportOtherProcesses: aBoolean.
 	value := node spyEvery: self defaultPollPeriod on: aBlock.
-	fileName asFileReference writeStreamDo: [ :out | node report: out ].
+	fileName asFileReference writeStreamDo: [ :out | node report: (ZnNewLineWriterStream on: out) ].
 	^ value
 ]
 
@@ -308,7 +340,7 @@ MessageTally class >> spyOnProcess: aProcess forMilliseconds: msecDuration toFil
 		spyEvery: self defaultPollPeriod
 		onProcess: aProcess
 		forMilliseconds: msecDuration.
-	fileName asFileReference writeStreamDo: [ :out | node report: out ]
+	fileName asFileReference writeStreamDo: [ :out | node report: (ZnNewLineWriterStream on: out) ]
 ]
 
 { #category : 'public' }
@@ -365,7 +397,7 @@ MessageTally class >> tallySendsTo: receiver inBlock: aBlock showTree: treeOptio
 			withText: (String streamContents: [ :s |
 				 s
 					 nextPutAll: 'This simulation took ' , totalTime printString , ' seconds.';
-					 cr.
+					 newLine.
 				 treeOption
 					 ifTrue: [ tallies fullPrintExactOn: s ]
 					 ifFalse: [ tallies leavesPrintExactOn: s ] ])
@@ -481,7 +513,7 @@ MessageTally >> displayStringOn: aStream [
 
 { #category : 'printing' }
 MessageTally >> fullPrintExactOn: aStream [
-	aStream nextPutAll: '**Tree**'; cr.
+	aStream nextPutAll: '**Tree**'; newLine.
 	self
 		treePrintOn: aStream
 		tabs: OrderedCollection new
@@ -491,7 +523,7 @@ MessageTally >> fullPrintExactOn: aStream [
 		tallyExact: true
 		orThreshold: nil.
 
-	aStream cr; nextPutAll: '**Leaves**'; cr.
+	aStream newLine; nextPutAll: '**Leaves**'; newLine.
 	self leavesPrintExactOn: aStream
 ]
 
@@ -499,14 +531,14 @@ MessageTally >> fullPrintExactOn: aStream [
 MessageTally >> fullPrintOn: aStream threshold: perCent [
 	| threshold |
 	threshold := (perCent asFloat / 100 * tally) rounded.
-	aStream nextPutAll: '**Tree**'; cr.
+	aStream nextPutAll: '**Tree**'; newLine.
 	self
 		rootPrintOn: aStream
 		total: tally
 		totalTime: time
 		threshold: threshold.
 
-	aStream cr; nextPutAll: '**Leaves**'; cr.
+	aStream newLine; nextPutAll: '**Leaves**'; newLine.
 	self
 		leavesPrintOn: aStream
 		threshold: threshold
@@ -689,7 +721,7 @@ MessageTally >> printOn: aStream total: total totalTime: totalTime tallyExact: i
 		ifNil: [
 			aStream
 				nextPutAll: 'primitives';
-				cr ]
+				newLine ]
 		ifNotNil: [
 			| className aSelector aClass |
 			aSelector := method selector.
@@ -701,7 +733,7 @@ MessageTally >> printOn: aStream total: total totalTime: totalTime tallyExact: i
 						 ifTrue: [ '>>' ]
 						 ifFalse: [ '(' , aClass name , ')>>' ]);
 				nextPutAll: (aSelector contractTo: self maxClassPlusSelectorSize - className size);
-				cr ]
+				newLine ]
 ]
 
 { #category : 'printing' }
@@ -748,7 +780,7 @@ MessageTally >> report: strm cutoff: threshold [
 	tally = 0
 		ifTrue: [strm nextPutAll: ' - no tallies obtained']
 		ifFalse:
-			[strm nextPutAll: ' - '; print: tally; nextPutAll: ' tallies, ', time printString, ' msec.'; cr; cr.
+			[strm nextPutAll: ' - '; print: tally; nextPutAll: ' tallies, ', time printString, ' msec.'; newLine; newLine.
 			self fullPrintOn: strm threshold: threshold].
 
 	time isZero ifFalse:
@@ -769,23 +801,23 @@ MessageTally >> reportGCStatsOn: str [
 	tenureCount			:= gcStats at: 11.
 	rootOverflows		:= gcStats at: 22.
 
-	str cr.
-	str	nextPutAll: '**Memory**'; cr.
+	str newLine.
+	str	nextPutAll: '**Memory**'; newLine.
 	str	nextPutAll:	'	old			'.
 	oldSpaceEnd printWithCommasSignedOn: str.
-	str nextPutAll: ' bytes'; cr.
+	str nextPutAll: ' bytes'; newLine.
 	str	nextPutAll: '	young		'.
 	(youngSpaceEnd - oldSpaceEnd) printWithCommasSignedOn: str.
-	str  nextPutAll: ' bytes'; cr.
+	str  nextPutAll: ' bytes'; newLine.
 	str	nextPutAll: '	used		'.
 	youngSpaceEnd printWithCommasSignedOn: str.
-	str  nextPutAll: ' bytes'; cr.
+	str  nextPutAll: ' bytes'; newLine.
 	str	nextPutAll: '	free		'.
 	(memoryEnd - youngSpaceEnd) printWithCommasSignedOn: str.
-	str  nextPutAll: ' bytes'; cr.
+	str  nextPutAll: ' bytes'; newLine.
 
-	str cr.
-	str	nextPutAll: '**GCs**'; cr.
+	str newLine.
+	str	nextPutAll: '**GCs**'; newLine.
 	str	nextPutAll: '	full			';
 		print: fullGCs; nextPutAll: ' totalling '.
 	fullGCTime printWithCommasOn: str.
@@ -794,7 +826,7 @@ MessageTally >> reportGCStatsOn: str [
 		nextPutAll: '% uptime)'.
 	fullGCs = 0 ifFalse:
 		[str	nextPutAll: ', avg '; print: ((fullGCTime / fullGCs) roundTo: 1.0); nextPutAll: 'ms'].
-	str	cr.
+	str	newLine.
 	str	nextPutAll: '	incr		';
 		print: incrGCs; nextPutAll: ' totalling '.
 	incrGCTime printWithCommasOn: str.
@@ -803,16 +835,16 @@ MessageTally >> reportGCStatsOn: str [
 		nextPutAll: '% uptime)'.
 	incrGCs = 0 ifFalse:
 		[str nextPutAll:', avg '; print: ((incrGCTime / incrGCs) roundTo: 1.0); nextPutAll: 'ms'].
-	str cr.
+	str newLine.
 	str	nextPutAll: '	tenures		'.
 	tenureCount printWithCommasOn: str.
 	tenureCount = 0 ifFalse:
 		[str nextPutAll: ' (avg '; print: (incrGCs / tenureCount) asInteger; nextPutAll: ' GCs/tenure)'].
-	str	cr.
+	str	newLine.
 	str	nextPutAll: '	root table	'.
 	rootOverflows printWithCommasOn: str.
 	str nextPutAll:' overflows'.
-	str cr
+	str newLine
 ]
 
 { #category : 'accessing' }
@@ -835,9 +867,9 @@ MessageTally >> rootPrintOn: aStream total: total totalTime: totalTime threshold
 		sons := g asArray sort.
 		p := g anyOne process.
 		(reportOtherProcesses or: [ p isNotNil ]) ifTrue: [
-			aStream nextPutAll: '--------------------------------'; cr.
-			aStream nextPutAll: 'Process: ',  (p ifNil: [ 'other processes'] ifNotNil: [ p browserPrintString]); cr.
-			aStream nextPutAll: '--------------------------------'; cr.
+			aStream nextPutAll: '--------------------------------'; newLine.
+			aStream nextPutAll: 'Process: ',  (p ifNil: [ 'other processes'] ifNotNil: [ p browserPrintString]); newLine.
+			aStream nextPutAll: '--------------------------------'; newLine.
 			sons do: [ :son |
 				son
 					treePrintOn: aStream

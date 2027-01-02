@@ -305,14 +305,14 @@ FileSystemDirectoryEntry >> printAttributeNamed: attributeName on: aStream [
 		<< ':';
 		tab.
 	self printAttribute: attributeName on: aStream.
-	aStream cr
+	aStream newLine
 ]
 
 { #category : 'printing' }
 FileSystemDirectoryEntry >> printLongFormOn: aStream [
 
 	reference path printOn: aStream.
-	aStream cr.
+	aStream newLine.
 	self
 		printAttributeNamed: #accessTime on: aStream;
 		printAttributeNamed: #modificationTime on: aStream;
@@ -368,9 +368,9 @@ FileSystemDirectoryEntry >> size [
 
 { #category : 'accessing' }
 FileSystemDirectoryEntry >> targetFileReference [
-	"Answer a FileReference representing the receivers target file"
+	"Answer a FileReference representing the receiver's target file"
 
-	^FileReference fileSystem: reference fileSystem path: self targetPath
+	^ (reference parent resolve: self targetPath) canonicalize
 ]
 
 { #category : 'accessing' }
