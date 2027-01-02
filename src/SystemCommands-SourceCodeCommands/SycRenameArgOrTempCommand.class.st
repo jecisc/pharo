@@ -32,7 +32,7 @@ SycRenameArgOrTempCommand >> canBeExecuted [
 { #category : 'execution' }
 SycRenameArgOrTempCommand >> executeRefactoring [
 
-	^ (ReRenameArgumentOrTemporaryDriver new
+	^ ((ReRenameArgumentOrTemporaryDriver newApplication: self application)
 		   sourceNode: self sourceNode;
 		   method: self method;
 		   scopes: refactoringScopes;

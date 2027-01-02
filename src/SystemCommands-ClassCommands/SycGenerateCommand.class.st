@@ -31,7 +31,7 @@ SycGenerateCommand >> driverClass [
 { #category : 'execution' }
 SycGenerateCommand >> executeRefactoring [
 
-	(self driverClass new
+	((self driverClass newApplication: self application)
 		 targetClass: targetClass name;
 		 scopes: refactoringScopes) runRefactoring
 ]

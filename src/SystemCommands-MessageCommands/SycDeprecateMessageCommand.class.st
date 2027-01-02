@@ -26,7 +26,7 @@ SycDeprecateMessageCommand >> canBeExecuted [
 { #category : 'execution' }
 SycDeprecateMessageCommand >> executeRefactoring [
 
-	(RBDeprecateMethodDriver
+	((RBDeprecateMethodDriver newApplication: self application)
 		 deprecateMethod: originalMessage selector
 		 in: originalMessage methodClass
 		 scopes: refactoringScopes) runRefactoring

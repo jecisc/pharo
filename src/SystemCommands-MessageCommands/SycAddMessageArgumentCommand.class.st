@@ -54,7 +54,7 @@ SycAddMessageArgumentCommand >> createRefactoring [
 { #category : 'execution' }
 SycAddMessageArgumentCommand >> executeRefactoring [
 
-	ReAddParameterDriver new
+	(ReAddParameterDriver newApplication: self application)
 		scopes: refactoringScopes
 		model: model
 		addParameterToMethodSignature: originalMessage

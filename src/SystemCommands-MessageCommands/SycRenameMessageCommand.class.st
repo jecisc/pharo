@@ -45,7 +45,7 @@ SycRenameMessageCommand >> createRefactoring [
 { #category : 'execution' }
 SycRenameMessageCommand >> executeRefactoring [
 
-	driver := ReRenameMethodDriver new
+	driver := (ReRenameMethodDriver newApplication: self application)
 		          scopes: refactoringScopes
 		          model: model
 		          renameMethodSignature: originalMessage

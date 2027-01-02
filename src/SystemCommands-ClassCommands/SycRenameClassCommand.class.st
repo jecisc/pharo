@@ -18,6 +18,7 @@ SycRenameClassCommand >> executeRefactoring [
 	toolContext isFullBrowserClassContext
 		ifTrue: [
 			(ReRenameClassDriver rename: targetClass name)
+				application: self application;
 				model: RBBrowserEnvironment new;
 				scopes: toolContext refactoringScopes;
 				runRefactoring ]
@@ -25,11 +26,13 @@ SycRenameClassCommand >> executeRefactoring [
 			toolContext isClassDefinitionContext
 				ifTrue: [
 					(ReRenameClassDriver rename: toolContext selectedSourceNode value)
+						application: self application;
 						model: RBBrowserEnvironment new;
 						scopes: toolContext refactoringScopes;
 						runRefactoring ]
 				ifFalse: [ "we are in selection in a method "
 					(ReRenameClassDriver rename: toolContext selectedSourceNode value name)
+						application: self application;
 						model: RBBrowserEnvironment new;
 						scopes: toolContext refactoringScopes;
 						runRefactoring ] ]
