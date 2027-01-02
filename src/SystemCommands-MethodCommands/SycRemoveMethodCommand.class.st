@@ -11,7 +11,7 @@ Class {
 { #category : 'execution' }
 SycRemoveMethodCommand >> executeRefactoring [
 
-	(ReRemoveMethodDriver new scopes: self context refactoringScopes methods: methods) runRefactoring
+	((ReRemoveMethodDriver newApplication: self application) scopes: self context refactoringScopes methods: methods) runRefactoring
 ]
 
 { #category : 'accessing' }

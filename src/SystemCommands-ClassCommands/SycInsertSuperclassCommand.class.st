@@ -20,6 +20,7 @@ SycInsertSuperclassCommand >> executeRefactoring [
 		           superclassParent: self targetClass superclass
 		           packageNames: self packageNames) scopes: refactoringScopes. "Pay attention superclass meansthe class above which the new class was inserted"
 
+	driver application: self application.
 	driver runRefactoring.
 	newClassName := driver superclass name
 ]

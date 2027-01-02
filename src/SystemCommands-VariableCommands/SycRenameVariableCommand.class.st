@@ -26,8 +26,8 @@ SycRenameVariableCommand >> executeRefactoring [
 	variable := toolContext lastSelectedVariable.
 	
 	driver := variable isClassVariable
-				  ifFalse: [ ReRenameInstanceVariableDriver new ]
-				  ifTrue: [ ReRenameSharedVariableDriver new ].
+				  ifFalse: [ ReRenameInstanceVariableDriver newApplication: self application ]
+				  ifTrue: [ ReRenameSharedVariableDriver newApplication: self application ].
 
 	(driver
 		 scopes: toolContext refactoringScopes

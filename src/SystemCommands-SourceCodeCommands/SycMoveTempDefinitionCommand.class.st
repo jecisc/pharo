@@ -32,7 +32,7 @@ SycMoveTempDefinitionCommand >> canBeExecuted [
 { #category : 'execution' }
 SycMoveTempDefinitionCommand >> executeRefactoring [
 
-	^ (ReMoveTemporaryDefinitionDriver new
+	^ ((ReMoveTemporaryDefinitionDriver newApplication: self application)
 		   sourceNode: self sourceNode;
 		   method: self method;
 		   scopes: refactoringScopes;

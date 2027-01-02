@@ -108,9 +108,9 @@ ReInteractionDriver class >> shouldPreviewChangesByDefault [
 
 { #category : 'accessing' }
 ReInteractionDriver >> application [
-	"For now use the singleton. Normally the application should be passed from Calypso and the command"
-	
-	^ application ifNil: [ StPharoApplication current ]
+	"The command that creates me should give me its application. Without one, I use the default application of Spec, like the presenters"
+
+	^ application ifNil: [ SpApplication defaultApplication ]
 ]
 
 { #category : 'accessing' }

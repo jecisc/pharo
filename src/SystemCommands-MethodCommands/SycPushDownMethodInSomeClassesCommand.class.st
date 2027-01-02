@@ -19,7 +19,7 @@ SycPushDownMethodInSomeClassesCommand >> asRefactorings [
 { #category : 'execution' }
 SycPushDownMethodInSomeClassesCommand >> executeRefactoring [
 
-	(RePushDownMethodInSomeClassesDriver model: model scopes: self refactoringScopes pushDownMethods: self methods) runRefactoring
+	((RePushDownMethodInSomeClassesDriver newApplication: self application) model: model scopes: self refactoringScopes pushDownMethods: self methods) runRefactoring
 ]
 
 { #category : 'accessing' }
