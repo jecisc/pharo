@@ -113,6 +113,13 @@ MCCacheRepository >> initialize [
 	cacheEnabled := true
 ]
 
+{ #category : 'accessing' }
+MCCacheRepository >> sourceDirectories [
+	"My folder keeps copies of packages of other repositories. It is not where their sources are"
+
+	^ #(  )
+]
+
 { #category : 'storing' }
 MCCacheRepository >> storeVersion: aVersion [
 

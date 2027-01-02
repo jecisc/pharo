@@ -10,6 +10,9 @@ MCPackageLoader new
 	load.
 ```
 
+One loader can load several packages: send `updatePackage:withSnapshot:` for each of them, then `load`.
+A definition that moves from one of these packages to another is modified and not removed.
+
 Instance Variables
 	additions:		<Definitions>  Definitions that need to be added
 	obsoletions:		<Object>
@@ -65,6 +68,9 @@ MCPackageLoader >> addDefinition: aDefinition [
 MCPackageLoader >> analyze [
 
 	| sorter |
+	self forgetModificationsOfRemovedDefinitions.
+	self replaceRemovalsOfMovedDefinitions.
+
 	sorter := self sorterForItems: additions.
 	additions := sorter orderedItems.
 	requirements := sorter externalRequirements.
@@ -76,7 +82,11 @@ MCPackageLoader >> analyze [
 
 { #category : 'private' }
 MCPackageLoader >> basicLoad [
+	"A method definition reads its time stamp lazily from the changes file, and that file answers no time stamp while its flush is deferred: read them before."
 
+	additions
+		select: [ :each | each isMethodDefinition ]
+		thenDo: [ :each | each timeStamp ].
 	SourcesManager current deferFlushDuring: [ self basicLoadDefinitions ]
 ]
 
@@ -114,22 +124,32 @@ MCPackageLoader >> dependencyWarning [
 			  nextPutAll: 'Package ';
 			  nextPutAll: packageName;
 			  nextPutAll: ' depends on the following classes:';
-			  cr.
+			  newLine.
 		  requirements do: [ :each |
 			  stream
 				  space;
 				  space;
 				  nextPutAll: each;
-				  cr ].
+				  newLine ].
 		  stream
 			  nextPutAll: 'You must resolve these dependencies before you will be able to load these definitions: ';
-			  cr.
+			  newLine.
 		  unloadableDefinitions do: [ :ea |
 			  stream
 				  space;
 				  space;
 				  nextPutAll: ea summary;
-				  cr ] ]
+				  newLine ] ]
+]
+
+{ #category : 'private' }
+MCPackageLoader >> forgetModificationsOfRemovedDefinitions [
+	"The same load can remove a definition and modify it: to remove a class, Iceberg removes it and also modifies it to have no class side. The removal wins.
+	Without this, #replaceRemovalsOfMovedDefinitions would take the modification for the definition in its new package."
+
+	| removedDefinitions |
+	removedDefinitions := removals asSet.
+	additions := additions reject: [ :addition | removedDefinitions includes: (self obsoletionFor: addition) ]
 ]
 
 { #category : 'initialization' }
@@ -216,6 +236,22 @@ MCPackageLoader >> removeDefinition: aDefinition [
 ]
 
 { #category : 'private' }
+MCPackageLoader >> replaceRemovalsOfMovedDefinitions [
+	"When a definition moves to another package, the patch of its old package removes it and the patch of its new package adds it.
+	The removals are done after the additions, so they would remove the moved definition from the system. This is a modification and not a removal."
+
+	| index |
+	index := MCDefinitionIndex definitions: additions.
+	removals := removals reject: [ :removal |
+		            index
+			            definitionLike: removal
+			            ifPresent: [ :addition |
+				            obsoletions at: addition put: removal.
+				            true ]
+			            ifAbsent: [ false ] ]
+]
+
+{ #category : 'private' }
 MCPackageLoader >> sorterForItems: aCollection [
 	| sorter |
 	sorter := MCDependencySorter items: aCollection.
@@ -268,7 +304,7 @@ MCPackageLoader >> warnAboutErrors: errorsDict [
 	self notify: (String streamContents: [ :s |
 			 s
 				 nextPutAll: 'The following definitions had errors while loading.  Press Proceed to try to load them again (they may work on a second pass):';
-				 cr.
+				 newLine.
 			 errorsDict keysDo: [ :ea |
 				 s
 					 space;
@@ -277,5 +313,5 @@ MCPackageLoader >> warnAboutErrors: errorsDict [
 					 nextPutAll: ' (';
 					 nextPutAll: ((errorsDict at: ea) description asString);
 					 nextPutAll: ')';
-					 cr ] ])
+					 newLine ] ])
 ]

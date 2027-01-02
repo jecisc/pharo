@@ -17,7 +17,7 @@ ReMethodProtocolChange class >> selector: aSelector in: aBehavior classified: aP
 { #category : 'converting' }
 ReMethodProtocolChange >> asUndoOperation [
 
-	^ self class
+	^ changeFactory
 		selector: self selector
 		in: self changeClass
 		classified: self oldProtocol
@@ -49,7 +49,7 @@ ReMethodProtocolChange >> oldVersionTextToDisplay [
 		nextPutAll: '"protocol: ';
 		nextPutAll: self oldProtocol;
 		nextPutAll: '"';
-		nextPutAll: String cr;
+		newLine;
 		nextPutAll: super oldVersionTextToDisplay ]
 ]
 
@@ -74,6 +74,6 @@ ReMethodProtocolChange >> textToDisplay [
 		nextPutAll: '"protocol: ';
 		nextPutAll: self protocol;
 		nextPutAll: '"';
-		nextPutAll: String cr;
+		newLine;
 		nextPutAll: super textToDisplay ]
 ]

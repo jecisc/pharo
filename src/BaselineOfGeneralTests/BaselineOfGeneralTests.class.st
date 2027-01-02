@@ -33,25 +33,25 @@ BaselineOfGeneralTests >> baseline: spec [
 			package: 'Collections-Arithmetic-Tests';
 			package: 'Metacello-CommandLine-Tests';
 			baseline: 'Epicea' with: [ spec loads: #Tests ];
+			package: 'Hiedra-Examples-Spec-Tests';
 			baseline: 'Fonts' with: [ spec loads: #Tests ];
 			baseline: 'FreeType' with: [ spec loads: #Tests ];
 			baseline: 'Keymapping' with: [ spec loads: #Tests ];
+			baseline: 'Scopes' with: [ spec loads: #Tests ];
 			"The image file format tests draw with FormCanvas and read the logo from the settings"
 			package: 'Graphics-Files-Tests';
 			"Keymapping driven by morphs: Morph's keymapping methods live in Morphic-Widgets"
 			package: 'Keymapping-Morphic-Tests' with: [ spec requires: #( 'Keymapping' ) ];
 			package: 'Text-Tests';
-			package: 'Morphic-Testing-Support';
+			baseline: 'MorphicWidgets' with: [ spec loads: 'Morphic-Testing-Support' ];
 			package: 'Morphic-Tests';
 			package: 'Morphic-Widgets-FastTable-Tests';
 				package: 'Morphic-Widgets-ColorPicker-Tests';
-			package: 'NECompletion-Tests';
 			package: 'PragmaCollector-Tests';
 			package: 'Rubric-SpecFindReplaceDialog-Tests';
 			package: 'Rubric-Tests';
 			package: 'ScriptingExtensions-Tests';
 			package: 'StartupPreferences-Tests';
-			package: 'STON-Tests';
 			package: 'System-Utilities-Tests';
 			package: 'System-Hashing-Tests';
 			package: 'System-History-Tests';
@@ -60,8 +60,8 @@ BaselineOfGeneralTests >> baseline: spec [
 			package: 'Text-Diff-Tests';
 			package: 'Tool-Diff-Tests';
 			package: 'Tool-ExternalBrowser-Tests';
-			package: 'Tool-Profilers-Tests';
-			package: 'Tool-ImageCleaner-Tests';
+			baseline: 'BasicTools' with: [ spec loads: #( 'Tests' ) ];
+			baseline: 'ToolProjects' with: [ spec loads: #( 'Tests' ) ];
 			package: 'Tools-CodeNavigation-Tests';
 			package: 'Tools-Tests';
 			package: 'Zinc-Resource-Meta-Tests';

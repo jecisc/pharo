@@ -6,7 +6,7 @@ My name is strange but this is to avoid to match with a Manifest class which is 
 "
 Class {
 	#name : 'TheManifestBuilder',
-	#superclass : 'Model',
+	#superclass : 'Object',
 	#instVars : [
 		'manifestClass'
 	],
@@ -282,11 +282,11 @@ TheManifestBuilder >> compileSelector: selector returnValue: aLiteral classified
 	source := String streamContents: [ :stream |
 		          stream
 			          nextPutAll: selector asString;
-			          nextPut: Character cr;
-			          nextPut: Character cr;
+			          newLine;
+			          newLine;
 			          nextPut: Character tab;
 			          nextPutAll: '<ignoreForCoverage>';
-			          nextPut: Character cr;
+			          newLine;
 			          nextPut: Character tab;
 			          nextPutAll: '^ ';
 			          nextPutAll: aLiteral ].

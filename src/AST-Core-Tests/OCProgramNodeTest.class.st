@@ -458,7 +458,6 @@ a := 1111111111111111.
 
 { #category : 'tests - bestNodeFor' }
 OCProgramNodeTest >> testBestNodeForReturnAStatementWhenIntervalInStatementWithoutLeftPart [
-	<expectedFailure>
 	"This tests shows that when the selection is not close to variable but to the colon 
 	the assignment is not returned but a literal (the righ value)"
 	| ast start body |
@@ -1034,6 +1033,20 @@ OCProgramNodeTest >> testIsUsedAsReturnValueWhenNodeIsPartOfArrayExpectTrue [
 ]
 
 { #category : 'tests' }
+OCProgramNodeTest >> testNodesDoReachesCascadeReceiverOnce [
+	"The messages of a cascade share their receiver node: iterating over the tree reaches it once.
+	https://github.com/pharo-project/pharo/issues/20034"
+
+	| ast receivers |
+	ast := OCParser parseMethod: 'foo ^ Dictionary new at: 1 put: x; at: 2 put: y; yourself'.
+	self assert: (ast allVariables collect: [ :each | each name ]) asArray equals: #( #Dictionary #x #y ).
+	receivers := OrderedCollection new.
+	ast nodesDo: [ :each | (each isMessage and: [ each selector = #new ]) ifTrue: [ receivers add: each ] ].
+	self assert: receivers size equals: 1.
+	self assert: (ast allChildren count: [ :each | each isMessage and: [ each selector = #new ] ]) equals: 1
+]
+
+{ #category : 'tests' }
 OCProgramNodeTest >> testNumberOfSentMessages [
 	| tree messages |
 	tree := self parserClass parseMethod:
@@ -1141,10 +1154,11 @@ OCProgramNodeTest >> testReplaceLiteral [
 
 { #category : 'tests - replacing' }
 OCProgramNodeTest >> testReplaceLiteralArray1 [
-	| tree |
+	| tree literal |
 	tree := self parseMethod: 'run "1" #(1 2 3) "2"'.
-	tree body statements first replaceWith: (self parseExpression: '#[1 2 3]').
-	self assert: tree newSource equals: 'run "1" #[ 1 2 3 ] "2"'.
+	literal := self parseExpression: '#[1 2 3]'.
+	tree body statements first replaceWith: literal.
+	self assert: tree newSource equals: 'run "1" ' , literal formattedCode , ' "2"'.
 	tree := self parseMethod: 'run "1" #(1 2 3) "2"'.
 	tree body statements first replaceWith: (self parseExpression: '123').
 	self assert: tree newSource equals: 'run "1" 123 "2"'
@@ -1152,10 +1166,11 @@ OCProgramNodeTest >> testReplaceLiteralArray1 [
 
 { #category : 'tests - replacing' }
 OCProgramNodeTest >> testReplaceLiteralArray2 [
-	| tree |
+	| tree literal |
 	tree := self parseMethod: 'run "1" #[1 2 3] "2"'.
-	tree body statements first replaceWith: (self parseExpression: '#(1 2 3)').
-	self assert: tree newSource equals: 'run "1" #( 1 2 3 ) "2"'.
+	literal := self parseExpression: '#(1 2 3)'.
+	tree body statements first replaceWith: literal.
+	self assert: tree newSource equals: 'run "1" ' , literal formattedCode , ' "2"'.
 	tree := self parseMethod: 'run "1" #[1 2 3] "2"'.
 	tree body statements first replaceWith: (self parseExpression: '123').
 	self assert: tree newSource equals: 'run "1" 123 "2"'

@@ -9,6 +9,19 @@ Class {
 	#tag : 'Integration'
 }
 
+{ #category : 'asserting' }
+EpCodeChangeIntegrationTest >> assertSingleMoveFrom: oldPackageName protocol: oldProtocol to: newPackageName protocol: newProtocol [
+
+	| events event |
+	events := self allLogEventsWith: EpMethodModification.
+	self assert: events size equals: 1.
+	event := events anyOne.
+	self assert: event oldMethod package equals: oldPackageName.
+	self assert: event oldMethod protocol equals: oldProtocol.
+	self assert: event newMethod package equals: newPackageName.
+	self assert: event newMethod protocol equals: newProtocol
+]
+
 { #category : 'tests' }
 EpCodeChangeIntegrationTest >> packageNameForTesting [
 
@@ -267,6 +280,53 @@ EpCodeChangeIntegrationTest >> testMethodModificationWithWideString [
 ]
 
 { #category : 'tests' }
+EpCodeChangeIntegrationTest >> testMethodMoveBetweenExtensions [
+
+	| otherPackageName |
+	aClass := classFactory newClass.
+	otherPackageName := (classFactory make: [ :aBuilder | aBuilder package: 'EpiceaTestingOtherPackage' ]) package name.
+	self packageOrganizer ensurePackage: self packageNameForTesting.
+	aClass compile: 'fortyTwo ^42' classified: '*' , self packageNameForTesting.
+	aClass >> #fortyTwo protocol: '*' , otherPackageName.
+
+	self
+		assertSingleMoveFrom: self packageNameForTesting
+		protocol: '*' , self packageNameForTesting
+		to: otherPackageName
+		protocol: '*' , otherPackageName
+]
+
+{ #category : 'tests' }
+EpCodeChangeIntegrationTest >> testMethodMoveFromExtension [
+
+	aClass := classFactory newClass.
+	self packageOrganizer ensurePackage: self packageNameForTesting.
+	aClass compile: 'fortyTwo ^42' classified: '*' , self packageNameForTesting.
+	aClass >> #fortyTwo protocol: #new.
+
+	self
+		assertSingleMoveFrom: self packageNameForTesting
+		protocol: '*' , self packageNameForTesting
+		to: aClass package name
+		protocol: #new
+]
+
+{ #category : 'tests' }
+EpCodeChangeIntegrationTest >> testMethodMoveToExtension [
+
+	aClass := classFactory newClass.
+	aClass compile: 'fortyTwo ^42' classified: #old.
+	self packageOrganizer ensurePackage: self packageNameForTesting.
+	aClass >> #fortyTwo protocol: '*' , self packageNameForTesting.
+
+	self
+		assertSingleMoveFrom: aClass package name
+		protocol: #old
+		to: self packageNameForTesting
+		protocol: '*' , self packageNameForTesting
+]
+
+{ #category : 'tests' }
 EpCodeChangeIntegrationTest >> testMethodProtocolChange [
 
 	aClass := classFactory newClass.
@@ -374,10 +434,10 @@ EpCodeChangeIntegrationTest >> testRedundantClassDefinition [
 
 	aClass := classFactory newClass.
 	self assert: (self countLogEventsWith: EpClassModification) equals: 0.
-	(self class compiler evaluate: aClass definitionString) fluidInstall.
+	(OpalEvaluator new evaluate: aClass definitionString) fluidInstall.
 
 	self assert: (self countLogEventsWith: EpClassModification) equals: 0.
-	(self class compiler evaluate: aClass classSide definitionString) fluidInstall.
+	(OpalEvaluator new evaluate: aClass classSide definitionString) fluidInstall.
 
 	self assert: (self countLogEventsWith: EpClassModification) equals: 0
 ]
@@ -385,7 +445,10 @@ EpCodeChangeIntegrationTest >> testRedundantClassDefinition [
 { #category : 'tests' }
 EpCodeChangeIntegrationTest >> testRemoveTraitFromComposition [
 
-	aClass := classFactory make: [ :aBuilder | aBuilder traitComposition: TSizeTest ].
+	| trait |
+	trait := classFactory newTrait.
+	trait compile: 'size ^ 1'.
+	aClass := classFactory make: [ :aBuilder | aBuilder traitComposition: trait ].
 	self
 		shouldnt: [
 			self class classInstaller make: [ :aBuilder |

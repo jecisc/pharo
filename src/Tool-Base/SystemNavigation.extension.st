@@ -130,13 +130,13 @@ SystemNavigation >> browseAllUsersOfTrait: aTrait [
 
 	"Launch a class-list list browser on all classes or traits which import aTrait"
 
-	^ (self tools toolNamed: #messageList) browseClasses: aTrait traitUsers
+	^ (self tools toolNamed: #classList) browseClasses: aTrait traitUsers title: 'Users of ' , aTrait name
 ]
 
 { #category : '*Tool-Base' }
 SystemNavigation >> browseClassCommentsWithString: aString matchCase: caseSensitive [
 	"Smalltalk browseClassCommentsWithString: 'my instances' "
-	"Launch a message list browser on all class comments containing aString as a substring."
+	"Launch a class list browser on all classes whose comment contains aString as a substring."
 
 	|  suffix list |
 	suffix := caseSensitive
@@ -147,39 +147,35 @@ SystemNavigation >> browseClassCommentsWithString: aString matchCase: caseSensit
 		self environment allClassesDo: [:class |
 			(class comment
 							includesSubstring: aString caseSensitive: caseSensitive) ifTrue: [
-								list add: (RGCommentDefinition realClass: class)
+								list add: class
 							]
 		]
 	].
-	^ self
-		browseMessageList: list asSortedCollection
-		name: 'Class comments containing ' , aString printString , suffix
-		autoSelect: aString
+	^ (self tools toolNamed: #classList)
+		browseClasses: list
+		title: 'Class comments containing ' , aString printString , suffix
 ]
 
 { #category : '*Tool-Base' }
 SystemNavigation >> browseClassVarRefs: aClass [
 	"Put up a menu offering all class variable names; if the user chooses one, open up a message-list browser on all methods
 	that refer to the selected class variable"
-	| lines labelStream allVars index owningClasses |
+	| lines allVars index owningClasses |
 
 	"This method should be split into two -- one part that can be tested, and a wrapper that does the UI stuff."
 	lines := OrderedCollection new.
 	allVars := OrderedCollection new.
 	owningClasses := OrderedCollection new.
-	labelStream := (String new: 200) writeStream. "Why the heck is a writeStream needed?"
 	aClass withAllSuperclasses reverseDo:
 		[:class | | vars |
 		vars := class classVarNames.
 		vars do:
 			[:var |
-			labelStream nextPutAll: var; cr.
 			allVars add: var.
 			owningClasses add: class].
 		vars isEmpty ifFalse: [lines add: allVars size]].
-	labelStream contents isEmpty ifTrue: [^InformativeNotification signal: 'No class variables found']. "handle nil superclass better"
-	labelStream skip: -1 "cut last CR".
-	index := (UIManager default chooseFrom: (labelStream contents substrings) lines: lines).
+	allVars ifEmpty: [^InformativeNotification signal: 'No class variables found']. "handle nil superclass better"
+	index := (UIManager default chooseFrom: allVars lines: lines).
 	index = 0 ifTrue: [^ self].
 	^ self browseAllReferencesTo:
 		((owningClasses at: index) classVariableNamed: (allVars at: index))
@@ -203,7 +199,7 @@ SystemNavigation >> browseClassesWithNamesContaining: aString caseSensitive: cas
 		           class name
 			           includesSubstring: aString
 			           caseSensitive: caseSensitive ].
-	^ (self tools toolNamed: #messageList) browseClasses: classes
+	^ (self tools toolNamed: #classList) browseClasses: classes title: 'Class names containing ' , aString
 ]
 
 { #category : '*Tool-Base' }
@@ -258,7 +254,7 @@ SystemNavigation >> browseMessageList: messageList name: labelString autoSelect:
 	| methods |
 	"Do not show trait methods"
 	methods := messageList reject: [ :each | each isFromTrait ].
-	methods isEmpty ifTrue: [ ^ InformativeNotification signal: 'There are no ' , String cr , labelString ].
+	methods isEmpty ifTrue: [ ^ InformativeNotification signal: 'There are no ' , String newLine , labelString ].
 
 	^ (self tools toolNamed: #messageList) new
 		  methods: methods;
@@ -360,30 +356,24 @@ parameter.  If the list is 6 or larger, then offer an alphabetical
 formulation as an alternative. triggered by a 'show alphabetically' item
 at the top of the list."
 
-	| lines labelStream allVars index count offerAlpha |
+	| lines allVars index count offerAlpha |
 	(count := aClass allInstVarNames size) = 0 ifTrue:
 		[^ InformativeNotification signal: 'There are no instance variables.'].
 
 	allVars := OrderedCollection new.
 	lines := OrderedCollection new.
-	labelStream := (String new: 200) writeStream.
 	(offerAlpha := count > 5)
 		ifTrue:
 			[lines add: 1.
-			allVars add: 'show alphabetically'.
-			labelStream nextPutAll: allVars first; cr].
+			allVars add: 'show alphabetically'].
 	aClass withAllSuperclasses reverseDo:
 		[:class | | vars |
 		vars := class instVarNames.
-		vars do:
-			[:var |
-			labelStream nextPutAll: var; cr.
-			allVars add: var].
+		allVars addAll: vars.
 		vars isEmpty ifFalse: [lines add: allVars size]].
-	labelStream skip: -1 "cut last CR".
 	(lines isNotEmpty and: [lines last = allVars size]) ifTrue:
 		[lines removeLast].  "dispense with inelegant line beneath last item"
-	index := (UIManager default chooseFrom: (labelStream contents substrings: {Character cr}) lines: lines
+	index := (UIManager default chooseFrom: allVars lines: lines
 title: 'Instance variables in ', aClass name).
 	index = 0 ifTrue: [^ self].
 	(index = 1 and: [offerAlpha]) ifTrue: [^ self
@@ -396,13 +386,14 @@ SystemNavigation >> classFromPattern: pattern withCaption: aCaption [
 	"If there is a class whose name exactly given by pattern, return it.
 	If there is only one class in the system whose name matches pattern, return it.
 	Otherwise, put up a menu offering the names of all classes that match pattern, and return the class chosen, else nil if nothing chosen.
-	This method ignores tab, space, & cr characters in the pattern"
+	This method ignores tab, space, cr & lf characters in the pattern"
 
 	| toMatch potentialClassNames classNames exactMatch index |
 	(toMatch := pattern
 		copyWithoutAll:
 			{(Character space).
 			(Character cr).
+			(Character lf).
 			(Character tab)}) isEmpty
 		ifTrue: [ ^ nil ].
 	Symbol

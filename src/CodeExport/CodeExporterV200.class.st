@@ -9,11 +9,11 @@ Class {
 { #category : 'writing - low level' }
 CodeExporterV200 >> writeClassDefinition: aClassDefinition [
 
-	writeStream cr.
+	writeStream newLine.
 	writeStream bang.
 	writeStream nextPut: #BehaviorDefinition.
 
-	writeStream cr.
+	writeStream newLine.
 	writeStream nextPut: aClassDefinition
 ]
 
@@ -32,10 +32,10 @@ CodeExporterV200 >> writeFileoutVersion [
 { #category : 'writing - low level' }
 CodeExporterV200 >> writePackageDefinitionOf: aPackage [
 
-	writeStream cr.
+	writeStream newLine.
 	writeStream bang.
 	writeStream nextPut: #PackageDefinition.
 
-	writeStream cr.
+	writeStream newLine.
 	writeStream nextPut: aPackage name
 ]

@@ -21,12 +21,6 @@ MetacelloVersionLoadDirective >> add: aDirective [
 	self loadDirectives add: aDirective
 ]
 
-{ #category : 'testing' }
-MetacelloVersionLoadDirective >> includes: aDirective [
-	
-	self subclassResponsibility
-]
-
 { #category : 'printing' }
 MetacelloVersionLoadDirective >> label [
 
@@ -57,6 +51,6 @@ MetacelloVersionLoadDirective >> printOn: aStream indent: indent [
 
 	super printOn: aStream indent: indent.
 	self loadDirectives do: [ :each |
-		aStream cr.
+		aStream newLine.
 		each printOn: aStream indent: indent + 1 ]
 ]

@@ -522,7 +522,10 @@ CompiledMethod >> pragmaAt: aKey [
 { #category : 'accessing - pragmas & properties' }
 CompiledMethod >> pragmaRefersToLiteral: literal [
 
-	self pragmasDo: [ :pragma | (pragma refersToLiteral: literal) ifTrue: [ ^ true ] ].
+	| selectorOrProperties |
+	"most methods have no pragmas: answer without creating a block for them"
+	(selectorOrProperties := self penultimateLiteral) isMethodProperties ifFalse: [ ^ false ].
+	selectorOrProperties pragmasDo: [ :pragma | (pragma refersToLiteral: literal) ifTrue: [ ^ true ] ].
 	^ false
 ]
 
@@ -557,7 +560,7 @@ CompiledMethod >> printPrimitiveOn: aStream [
 	self isPrimitive ifFalse: [ ^self ].
 
 	self isExternalCallPrimitive ifTrue:
-		[^aStream print: (self literalAt: 1); cr].
+		[^aStream print: (self literalAt: 1); newLine].
 	aStream nextPutAll: '<primitive: '.
 	self isNamedPrimitive
 		ifTrue:
@@ -572,7 +575,7 @@ CompiledMethod >> printPrimitiveOn: aStream [
 	self primitiveErrorVariableName ifNotNil:
 		[:primitiveErrorVariableName|
 		 aStream nextPutAll: ' error: '; nextPutAll: primitiveErrorVariableName].
-	aStream nextPut: $>; cr
+	aStream nextPut: $>; newLine
 ]
 
 { #category : 'accessing' }
