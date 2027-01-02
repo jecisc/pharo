@@ -303,6 +303,21 @@ TraitTest >> testErrorClassCreation [
 ]
 
 { #category : 'tests' }
+TraitTest >> testFluidAliasCompositionMatchesTraitAlias [
+
+	| t1 aClass |
+	t1 := self createT1.
+	aClass := Object << #FluidAliasCompositionTestClass
+		traits: { t1 @ { #aliasedGetValues -> #getValues } };
+		package: self packageNameForTests;
+		install.
+	[
+		self assert: aClass class baseComposition class equals: TaAliasMethod.
+		self assert: aClass class baseComposition equals: (t1 @ { #aliasedGetValues -> #getValues }) ]
+		ensure: [ aClass removeFromSystem ]
+]
+
+{ #category : 'tests' }
 TraitTest >> testForbidInstantiation [
 
 	| trait |
@@ -454,7 +469,7 @@ TraitTest >> testOriginWithRequiredMethod [
 	| tr1 c1 |
 	tr1 := self newTrait: #TTT1 traits: {  }.
 
-	tr1 compile: 'foo ^ self explicitRequirement'.
+	tr1 compile: 'foo ^ self subclassResponsibility'.
 	self assert: (tr1 >> #foo) origin identicalTo: tr1.
 
 	c1 := self newClass: #CTT1 superclass: Object traits: tr1.
@@ -463,13 +478,13 @@ TraitTest >> testOriginWithRequiredMethod [
 
 { #category : 'tests' }
 TraitTest >> testOriginWithRequiredMethodInTraitChain [
-	"check that the origin of a explicit requirement is the trait defining this method, even if we check
-this from another *trait* using the first trait. Tr2 uses Tr1, Tr1 defines a explicit requirement #foo, the
+	"check that the origin of a required method is the trait defining this method, even if we check
+this from another *trait* using the first trait. Tr2 uses Tr1, Tr1 defines a required method #foo, the
 origin of Tr2>>foo is Tr1"
 
 	| tr1 tr2 |
 	tr1 := self newTrait: #TTT1 traits: {  }.
-	tr1 compile: 'foo ^ self explicitRequirement'.
+	tr1 compile: 'foo ^ self subclassResponsibility'.
 	self assert: (tr1 >> #foo) origin identicalTo: tr1.
 	tr2 := self newTrait: #TTT2 traits: { tr1 }.
 	self assert: (tr2 >> #foo) origin identicalTo: tr1

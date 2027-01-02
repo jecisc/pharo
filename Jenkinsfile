@@ -255,7 +255,7 @@ def bootstrapImage(){
         isoTesters['SUnit'] = { defineIsoTestStage("SUnit") }
         isoTesters['SystemBenchmark'] = { defineIsoTestStage("SystemBenchmark") }
         isoTesters['Kernel'] = { defineIsoTestStage("Kernel", "\'Kernel-Tests\'  \'Kernel-CodeModel-Tests\'") }
-        isoTesters['Compiler'] = { defineIsoTestStage("Compiler", "\'OpalCompiler-Tests\'  \'DebugInfo-Tests\' \'Kernel-Extended-Tests\' \'Kernel-Tests-WithCompiler\'") }
+        isoTesters['Compiler'] = { defineIsoTestStage("Compiler", "\'AST-Core-Tests\' \'OpalCompiler-Tests\'  \'DebugInfo-Tests\' \'Kernel-Extended-Tests\' \'Kernel-Tests-WithCompiler\'") }
         isoTesters['Equals'] = { defineIsoTestStage("Equals") }
         isoTesters['Files'] = { defineIsoTestStage("Files") }
         isoTesters['Zinc-Character-Encoding'] = { defineIsoTestStage("ZincCharacterEncoding") }
@@ -276,7 +276,15 @@ def bootstrapImage(){
         isoTesters['DebugPoints'] = { defineIsoTestStage("DebugPoints") }
         isoTesters['System-Version'] = { defineIsoTestStage("SystemVersion") }
         isoTesters['Collections'] = { defineIsoTestStage("Collections") }
+        isoTesters['CalypsoNavigationModel'] = { defineIsoTestStage("CalypsoNavigationModel") }
+        isoTesters['CalypsoSystemQueries'] = { defineIsoTestStage("CalypsoSystemQueries") }
+        isoTesters['CalypsoPluginQueries'] = { defineIsoTestStage("CalypsoPluginQueries") }
+        isoTesters['ClassAnnotation'] = { defineIsoTestStage("ClassAnnotation") }
+        isoTesters['Commander'] = { defineIsoTestStage("Commander") }
+        isoTesters['SystemCommands'] = { defineIsoTestStage("SystemCommands") }
         isoTesters['Refactoring'] = { defineIsoTestStage("Refactoring") }
+        isoTesters['RefactoringUI'] = { defineIsoTestStage("RefactoringUI") }
+        isoTesters['Scopes'] = { defineIsoTestStage("Scopes") }
         isoTesters['Slot'] = { defineIsoTestStage("Slot") }
         isoTesters['DebuggerCLI'] = { defineIsoTestStage("DebuggerCLI") }
         isoTesters['Reflectivity'] = { defineIsoTestStage("Reflectivity") }
@@ -299,6 +307,7 @@ def bootstrapImage(){
         isoTesters['OSWindow'] = { defineIsoTestStage("OSWindow") }
         isoTesters['MorphicWidgets'] = { defineIsoTestStage("MorphicWidgets") }
         isoTesters['ReflectionMirrors'] = { defineIsoTestStage("ReflectionMirrors") }
+        isoTesters['Manifest'] = { defineIsoTestStage("Manifest") }
         isoTesters['Settings'] = { defineIsoTestStage("Settings") }
         isoTesters['MorphicDesktop'] = { defineIsoTestStage("MorphicDesktop") }
         isoTesters['Metacello'] = { defineIsoTestStage("Metacello") }
@@ -306,6 +315,7 @@ def bootstrapImage(){
         isoTesters['HeuristicCompletion'] = { defineIsoTestStage("HeuristicCompletion") }
         isoTesters['Hermes'] = { defineIsoTestStage("Hermes") }
         isoTesters['Random'] = { defineIsoTestStage("Random") }
+        isoTesters['Traits'] = { defineIsoTestStage("Traits") }
         isoTesters['Compression'] = { defineIsoTestStage("Compression") }
         isoTesters['Epicea'] = { defineIsoTestStage("Epicea") }
         isoTesters['Network'] = { defineIsoTestStage("Network") }
@@ -313,6 +323,7 @@ def bootstrapImage(){
         isoTesters['ZincHTTPGraphics'] = { defineIsoTestStage("ZincHTTPGraphics") }
         isoTesters['Zodiac'] = { defineIsoTestStage("Zodiac") }
         isoTesters['UnifiedFFI'] = { defineIsoTestStage("UnifiedFFI") }
+        isoTesters['QualityAssistant'] = { defineIsoTestStage("QualityAssistant") }
         parallel isoTesters
 
         stage ("Full Image") {
