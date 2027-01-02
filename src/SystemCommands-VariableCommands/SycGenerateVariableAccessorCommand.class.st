@@ -11,7 +11,7 @@ Class {
 { #category : 'execution' }
 SycGenerateVariableAccessorCommand >> executeRefactoring [
 
-	(ReGenerateAccessorsDriver new
+	((ReGenerateAccessorsDriver newApplication: self application)
 		 targetClass: variables first definingClass;
 		 scopes: toolContext refactoringScopes
 		 scopeInstanceSide: variables first definingClass isInstanceSide

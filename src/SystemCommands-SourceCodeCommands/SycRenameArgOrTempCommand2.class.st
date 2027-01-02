@@ -32,7 +32,7 @@ SycRenameArgOrTempCommand2 >> canBeExecuted [
 SycRenameArgOrTempCommand2 >> executeRefactoring [
 	"The driver asks for the new name and applies the rename; the name it ends up with is kept for the selection afterwards."
 	| driver result |
-	driver := ReRenameArgumentOrTemporaryDriver2 new
+	driver := (ReRenameArgumentOrTemporaryDriver2 newApplication: self application)
 		sourceNode: self sourceNode;
 		method: self method;
 		scopes: refactoringScopes;

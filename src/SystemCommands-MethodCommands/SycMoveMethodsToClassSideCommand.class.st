@@ -17,7 +17,7 @@ SycMoveMethodsToClassSideCommand >> canBeExecuted [
 { #category : 'execution' }
 SycMoveMethodsToClassSideCommand >> executeRefactoring [
 
-	(ReMoveMethodsToClassSideDriver scopes: self refactoringScopes methods: self methods) runRefactoring
+	((ReMoveMethodsToClassSideDriver newApplication: self application) scopes: self refactoringScopes methods: self methods) runRefactoring
 ]
 
 { #category : 'accessing' }

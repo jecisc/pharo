@@ -16,12 +16,12 @@ SycRemoveVariablesCommand >> executeRefactoring [
 	
 	variables first isClassVariable
 		ifFalse: [
-			(ReRemoveInstanceVariablesDriver new
+			((ReRemoveInstanceVariablesDriver newApplication: self application)
 				 scopes: toolContext refactoringScopes
 				 variables: (variables collect: [:each | each name])
 				 for: variables first definingClass) runRefactoring ]
 		ifTrue: [
-			(ReRemoveSharedVariablesDriver new
+			((ReRemoveSharedVariablesDriver newApplication: self application)
 				 scopes: toolContext refactoringScopes
 				 variables: (variables collect: [:each | each name])
 				 for: variables first definingClass) runRefactoring ]
