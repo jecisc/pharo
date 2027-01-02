@@ -278,7 +278,12 @@ def bootstrapImage(){
         isoTesters['Collections'] = { defineIsoTestStage("Collections") }
         isoTesters['CalypsoNavigationModel'] = { defineIsoTestStage("CalypsoNavigationModel") }
         isoTesters['CalypsoSystemQueries'] = { defineIsoTestStage("CalypsoSystemQueries") }
+        isoTesters['CalypsoPluginQueries'] = { defineIsoTestStage("CalypsoPluginQueries") }
+        isoTesters['ClassAnnotation'] = { defineIsoTestStage("ClassAnnotation") }
+        isoTesters['Commander'] = { defineIsoTestStage("Commander") }
+        isoTesters['SystemCommands'] = { defineIsoTestStage("SystemCommands") }
         isoTesters['Refactoring'] = { defineIsoTestStage("Refactoring") }
+        isoTesters['RefactoringUI'] = { defineIsoTestStage("RefactoringUI") }
         isoTesters['Scopes'] = { defineIsoTestStage("Scopes") }
         isoTesters['Slot'] = { defineIsoTestStage("Slot") }
         isoTesters['DebuggerCLI'] = { defineIsoTestStage("DebuggerCLI") }
@@ -310,6 +315,7 @@ def bootstrapImage(){
         isoTesters['HeuristicCompletion'] = { defineIsoTestStage("HeuristicCompletion") }
         isoTesters['Hermes'] = { defineIsoTestStage("Hermes") }
         isoTesters['Random'] = { defineIsoTestStage("Random") }
+        isoTesters['Traits'] = { defineIsoTestStage("Traits") }
         isoTesters['Compression'] = { defineIsoTestStage("Compression") }
         isoTesters['Epicea'] = { defineIsoTestStage("Epicea") }
         isoTesters['Network'] = { defineIsoTestStage("Network") }
